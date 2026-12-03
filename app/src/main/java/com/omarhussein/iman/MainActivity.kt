@@ -162,6 +162,7 @@ private fun ImanHome(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, prayer
                     "المزيد" -> SettingsContent(darkMode = darkMode, onThemeChange = onThemeChange, selectedCity = selectedCity, onCityChange = onCityChange, prayerTimes = prayerTimes, onNavigate = { selected = it })
                     "القبلة" -> QiblaContent(selectedCity)
                     "التقويم" -> CalendarContent()
+                    "الأحاديث المحفوظة" -> SavedHadithContent()
                     "الأذكار" -> AdhkarContent(ink = ink, muted = muted)
                     "القرآن" -> QuranContent(ink = ink, muted = muted)
                     "الإذاعة" -> RadioContent(ink = ink, muted = muted)
@@ -269,6 +270,7 @@ private fun HomeContent(ink: Color, muted: Color, prayerTimes: Map<String, Strin
         )
     }
     HijriDateCard(ink = ink, muted = muted)
+    DailyHadithContent()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("وردك اليوم", color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         GlassSurface(Modifier.fillMaxWidth()) {
@@ -392,6 +394,7 @@ private fun SettingsContent(darkMode: Boolean, onThemeChange: (Boolean) -> Unit,
                 Text("أدوات إسلامية", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text("اتجاه القبلة", color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth().clickable { onNavigate("القبلة") }.padding(vertical = 10.dp))
                 Text("التقويم", color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth().clickable { onNavigate("التقويم") }.padding(vertical = 10.dp))
+                Text("الأحاديث المحفوظة", color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth().clickable { onNavigate("الأحاديث المحفوظة") }.padding(vertical = 10.dp))
             }
         }
         Text("تقدر تغيّر المظهر والمدينة في أي وقت.", color = MaterialTheme.colorScheme.onBackground.copy(alpha = .65f), fontSize = 13.sp)
@@ -456,6 +459,33 @@ private fun DailyHadithContent() {
                     saved = !saved
                     prefs.edit().putBoolean("saved_$dayIndex", saved).apply()
                 }.padding(8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedHadithContent() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("iman_hadith", android.content.Context.MODE_PRIVATE) }
+    var refresh by remember { mutableStateOf(0) }
+    val savedItems = remember(refresh) { verifiedHadiths.mapIndexedNotNull { index, hadith -> if (prefs.getBoolean("saved_$index", false)) index to hadith else null } }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("الأحاديث المحفوظة", color = MaterialTheme.colorScheme.onBackground, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        if (savedItems.isEmpty()) {
+            GlassSurface(Modifier.fillMaxWidth()) {
+                Text("لم تحفظ أحاديث بعد. اضغط «حفظ» في بطاقة حديث اليوم لإضافته هنا.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f), modifier = Modifier.padding(18.dp))
+            }
+        } else savedItems.forEach { (index, hadith) ->
+            GlassSurface(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(hadith.text, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, lineHeight = 29.sp)
+                    Text(hadith.source, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f), fontSize = 11.sp)
+                    Text("إزالة من المحفوظات", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable {
+                        prefs.edit().remove("saved_$index").apply()
+                        refresh++
+                    }.padding(vertical = 6.dp))
+                }
             }
         }
     }
