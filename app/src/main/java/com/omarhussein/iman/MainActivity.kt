@@ -1,6 +1,9 @@
 package com.omarhussein.iman
 
 import android.os.Bundle
+import android.app.Activity
+import android.Manifest
+import android.os.Build
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -56,6 +59,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -93,7 +97,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(selectedCity) {
                 prayerLoading = true
                 prayerError = false
-                try { prayerTimes = loadPrayerTimes(selectedCity) }
+                try { prayerTimes = loadPrayerTimes(selectedCity); schedulePrayerAlerts(this@MainActivity, prayerTimes, getSharedPreferences("iman_settings", MODE_PRIVATE).getBoolean("prayer_alerts", false)) }
                 catch (_: Exception) { prayerError = true }
                 finally { prayerLoading = false }
             }
@@ -337,6 +341,8 @@ private fun HijriDateCard(ink: Color, muted: Color) {
 @Composable
 private fun SettingsContent(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, selectedCity: String, onCityChange: (String) -> Unit, onNavigate: (String) -> Unit) {
     var showCityDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var alertsEnabled by remember { mutableStateOf(context.getSharedPreferences("iman_settings", android.content.Context.MODE_PRIVATE).getBoolean("prayer_alerts", false)) }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("الإعدادات", color = MaterialTheme.colorScheme.onBackground, fontSize = 23.sp, fontWeight = FontWeight.Bold)
         GlassSurface(Modifier.fillMaxWidth()) {
@@ -350,6 +356,22 @@ private fun SettingsContent(darkMode: Boolean, onThemeChange: (Boolean) -> Unit,
                     Text(if (darkMode) "الوضع الداكن مفعّل" else "الوضع الفاتح مفعّل", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), fontSize = 12.sp)
                 }
                 Text(if (darkMode) "داكن ●" else "فاتح ○", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+        }
+        GlassSurface(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(18.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("تنبيهات الصلاة", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("تنبيه يومي عند دخول وقت كل صلاة", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), fontSize = 12.sp)
+                }
+                Switch(checked = alertsEnabled, onCheckedChange = { enabled ->
+                    alertsEnabled = enabled
+                    context.getSharedPreferences("iman_settings", android.content.Context.MODE_PRIVATE).edit().putBoolean("prayer_alerts", enabled).apply()
+                    if (enabled && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        (context as? Activity)?.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 501)
+                    }
+                    schedulePrayerAlerts(context, prayerTimes, enabled)
+                })
             }
         }
         GlassSurface(Modifier.fillMaxWidth()) {
