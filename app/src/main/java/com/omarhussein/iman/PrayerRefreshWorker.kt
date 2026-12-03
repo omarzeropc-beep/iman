@@ -1,10 +1,8 @@
 package com.omarhussein.iman
 
 import android.content.Context
-import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -19,6 +17,9 @@ class PrayerRefreshWorker(
         val city = prefs.getString("city", "القاهرة") ?: "القاهرة"
         return try {
             val times = loadPrayerTimes(city)
+            prefs.edit().putString("cached_prayer_times", org.json.JSONObject(times).toString())
+                .putString("cached_prayer_city", city)
+                .putString("cached_prayer_date", java.time.LocalDate.now().toString()).apply()
             val alertsEnabled = prefs.getBoolean("prayer_alerts", false)
             schedulePrayerAlerts(applicationContext, times, alertsEnabled)
             Result.success()
@@ -32,12 +33,7 @@ object PrayerRefreshScheduler {
     private const val UNIQUE_WORK_NAME = "iman_daily_prayer_refresh"
 
     fun enqueue(context: Context) {
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
-        val request = PeriodicWorkRequestBuilder<PrayerRefreshWorker>(24, TimeUnit.HOURS)
-            .setConstraints(constraints)
-            .build()
+        val request = PeriodicWorkRequestBuilder<PrayerRefreshWorker>(24, TimeUnit.HOURS).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             UNIQUE_WORK_NAME,
             ExistingPeriodicWorkPolicy.UPDATE,
