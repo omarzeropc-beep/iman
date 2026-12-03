@@ -74,6 +74,12 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
             .setContentIntent(contentIntent)
             .build()
         manager.notify(9000 + prayerName.hashCode(), notification)
+        val prefs = context.getSharedPreferences("iman_settings", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("adhan_audio_enabled", false)) {
+            AdhanAudioCatalog.urlForPrayer(prayerName)?.let { url ->
+                runCatching { AdhanPlaybackService.start(context, prayerName, url) }
+            }
+        }
     }
 }
 
