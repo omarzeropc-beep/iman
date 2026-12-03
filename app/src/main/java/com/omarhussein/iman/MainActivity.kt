@@ -141,16 +141,19 @@ private fun ImanHome(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, prayer
                 }
             }
 
-            when (selected) {
-                "الرئيسية" -> HomeContent(ink = ink, muted = muted, prayerTimes = prayerTimes, prayerLoading = prayerLoading, prayerError = prayerError, selectedCity = selectedCity)
-                "المزيد" -> SettingsContent(darkMode = darkMode, onThemeChange = onThemeChange, selectedCity = selectedCity, onCityChange = onCityChange)
-                "الأذكار" -> AdhkarContent(ink = ink, muted = muted)
-                "القرآن" -> QuranContent(ink = ink, muted = muted)
-                "الإذاعة" -> RadioContent(ink = ink, muted = muted)
-                else -> SectionPlaceholder(title = selected, ink = ink, muted = muted)
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+            ) {
+                when (selected) {
+                    "الرئيسية" -> HomeContent(ink = ink, muted = muted, prayerTimes = prayerTimes, prayerLoading = prayerLoading, prayerError = prayerError, selectedCity = selectedCity)
+                    "المزيد" -> SettingsContent(darkMode = darkMode, onThemeChange = onThemeChange, selectedCity = selectedCity, onCityChange = onCityChange)
+                    "الأذكار" -> AdhkarContent(ink = ink, muted = muted)
+                    "القرآن" -> QuranContent(ink = ink, muted = muted)
+                    "الإذاعة" -> RadioContent(ink = ink, muted = muted)
+                    else -> SectionPlaceholder(title = selected, ink = ink, muted = muted)
+                }
             }
 
-            Spacer(Modifier.weight(1f))
             GlassSurface(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
                     tabs.forEach { (label, icon) ->
