@@ -318,7 +318,7 @@ private fun AdhkarContent(ink: Color, muted: Color) {
     val context = LocalContext.current
     val counterPrefs = remember { context.getSharedPreferences("iman_adhkar", android.content.Context.MODE_PRIVATE) }
     var category by remember { mutableStateOf("الكل") }
-    var counts by remember { mutableStateOf(List(dailyAdhkar.size) { counterPrefs.getInt("count_$it", 0) }) }
+    var counts by remember { mutableStateOf(List(dailyAdhkar.size) { counterPrefs.getInt("count_$it", 0).coerceIn(0, dailyAdhkar[it].target) }) }
     val categories = listOf("الكل", "أذكار الصباح والمساء", "بعد الصلاة", "التسبيح")
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -355,7 +355,13 @@ private fun AdhkarContent(ink: Color, muted: Color) {
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.clip(RoundedCornerShape(14.dp))
                                         .background(MaterialTheme.colorScheme.primary)
-                                        .clickable { if (counts[index] < dhikr.target) counts = counts.toMutableList().also { it[index] = it[index] + 1 }; counterPrefs.edit().putInt("count_$index", counts[index] + 1).apply() }
+                                        .clickable {
+                                            if (counts[index] < dhikr.target) {
+                                                val updatedCount = counts[index] + 1
+                                                counts = counts.toMutableList().also { it[index] = updatedCount }
+                                                counterPrefs.edit().putInt("count_$index", updatedCount).apply()
+                                            }
+                                        }
                                         .padding(horizontal = 16.dp, vertical = 10.dp)
                                 )
                             }
@@ -403,7 +409,6 @@ private suspend fun loadSurahVerses(number: Int): List<String> = withContext(Dis
 
 @Composable
 private fun QuranContent(ink: Color, muted: Color) {
-    val context = LocalContext.current
     var surahs by remember { mutableStateOf<List<SurahInfo>>(emptyList()) }
     var selectedSurah by remember { mutableStateOf(1) }
     var verses by remember { mutableStateOf<List<String>>(emptyList()) }
