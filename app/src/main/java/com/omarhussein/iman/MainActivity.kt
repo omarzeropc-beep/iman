@@ -382,6 +382,16 @@ private suspend fun loadSurahList(): List<SurahInfo> = withContext(Dispatchers.I
     }
 }
 
+
+private suspend fun loadTafsirVerses(number: Int): List<String> = withContext(Dispatchers.IO) {
+    val response = URL("https://api.alquran.cloud/v1/surah/$number/ar.muyassar").openConnection().apply {
+        connectTimeout = 12000
+        readTimeout = 12000
+    }.getInputStream().bufferedReader().use { it.readText() }
+    val array = JSONObject(response).getJSONObject("data").getJSONArray("ayahs")
+    List(array.length()) { index -> array.getJSONObject(index).getString("text") }
+}
+
 private suspend fun loadSurahVerses(number: Int): List<String> = withContext(Dispatchers.IO) {
     val response = URL("https://api.alquran.cloud/v1/surah/$number").openConnection().apply {
         connectTimeout = 12000
@@ -397,6 +407,10 @@ private fun QuranContent(ink: Color, muted: Color) {
     var surahs by remember { mutableStateOf<List<SurahInfo>>(emptyList()) }
     var selectedSurah by remember { mutableStateOf(1) }
     var verses by remember { mutableStateOf<List<String>>(emptyList()) }
+    var tafsirVerses by remember { mutableStateOf<List<String>>(emptyList()) }
+    var selectedAyah by remember { mutableStateOf<Int?>(null) }
+    var showTafsir by remember { mutableStateOf(false) }
+    var tafsirLoading by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf(false) }
     var showSurahPicker by remember { mutableStateOf(false) }
@@ -418,9 +432,15 @@ private fun QuranContent(ink: Color, muted: Color) {
     LaunchedEffect(selectedSurah) {
         loading = true
         error = false
+        selectedAyah = null
+        showTafsir = false
         try { verses = loadSurahVerses(selectedSurah) }
         catch (_: Exception) { error = true; verses = emptyList() }
         finally { loading = false }
+        tafsirLoading = true
+        try { tafsirVerses = loadTafsirVerses(selectedSurah) }
+        catch (_: Exception) { tafsirVerses = emptyList() }
+        finally { tafsirLoading = false }
         if (player.isPlaying || preparing) {
             runCatching { player.stop() }
             preparing = false
@@ -470,6 +490,14 @@ private fun QuranContent(ink: Color, muted: Color) {
                     )
                     Text("مشاري العفاسي", color = ink, modifier = Modifier.align(Alignment.CenterVertically))
                 }
+                Text(
+                    if (selectedAyah == null) "تفسير السورة كاملة" else "تفسير الآية رقم ${selectedAyah!! + 1}",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                        .clickable { showTafsir = !showTafsir }
+                        .padding(vertical = 8.dp, horizontal = 4.dp)
+                )
             }
         }
         when {
@@ -481,7 +509,31 @@ private fun QuranContent(ink: Color, muted: Color) {
                         Text("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", color = MaterialTheme.colorScheme.primary, fontSize = 22.sp, modifier = Modifier.fillMaxWidth())
                     }
                     verses.forEachIndexed { index, verse ->
-                        Text("$verse  ﴿${index + 1}﴾", color = ink, fontSize = 21.sp, lineHeight = 40.sp, modifier = Modifier.fillMaxWidth())
+                        Text(
+                            "$verse  ﴿${index + 1}﴾",
+                            color = if (selectedAyah == index) MaterialTheme.colorScheme.primary else ink,
+                            fontSize = 21.sp,
+                            lineHeight = 40.sp,
+                            modifier = Modifier.fillMaxWidth().clickable { selectedAyah = index; showTafsir = true }
+                        )
+                    }
+                }
+            }
+        }
+        if (showTafsir) {
+            GlassSurface(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(if (selectedAyah == null) "التفسير الميسر · السورة كاملة" else "التفسير الميسر · الآية ${selectedAyah!! + 1}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    when {
+                        tafsirLoading -> Text("جاري تحميل التفسير…", color = muted)
+                        tafsirVerses.isEmpty() -> Text("التفسير غير متاح حاليًا. حاول مرة أخرى لاحقًا.", color = muted)
+                        selectedAyah != null && selectedAyah!! < tafsirVerses.size -> Text(tafsirVerses[selectedAyah!!], color = ink, fontSize = 16.sp, lineHeight = 28.sp)
+                        else -> tafsirVerses.forEachIndexed { index, explanation ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("الآية ${index + 1}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(explanation, color = ink, fontSize = 15.sp, lineHeight = 26.sp)
+                            }
+                        }
                     }
                 }
             }
