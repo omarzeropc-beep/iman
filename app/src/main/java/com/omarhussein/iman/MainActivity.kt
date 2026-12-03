@@ -375,6 +375,28 @@ private fun AdhkarContent(ink: Color, muted: Color) {
 
 
 private data class SurahInfo(val number: Int, val name: String, val ayahs: Int)
+private data class ReciterInfo(val identifier: String, val name: String)
+
+private suspend fun loadReciters(): List<ReciterInfo> = withContext(Dispatchers.IO) {
+    val response = URL("https://api.alquran.cloud/v1/edition/format/audio?language=ar&type=versebyverse").openConnection().apply {
+        connectTimeout = 12000
+        readTimeout = 12000
+    }.getInputStream().bufferedReader().use { it.readText() }
+    val array = JSONObject(response).getJSONArray("data")
+    List(array.length()) { index ->
+        val item = array.getJSONObject(index)
+        ReciterInfo(item.getString("identifier"), item.getString("name"))
+    }
+}
+
+private suspend fun loadSurahAudio(number: Int, edition: String): List<String> = withContext(Dispatchers.IO) {
+    val response = URL("https://api.alquran.cloud/v1/surah/$number/$edition").openConnection().apply {
+        connectTimeout = 12000
+        readTimeout = 12000
+    }.getInputStream().bufferedReader().use { it.readText() }
+    val array = JSONObject(response).getJSONObject("data").getJSONArray("ayahs")
+    List(array.length()) { index -> array.getJSONObject(index).getString("audio") }
+}
 
 private suspend fun loadSurahList(): List<SurahInfo> = withContext(Dispatchers.IO) {
     val response = URL("https://api.alquran.cloud/v1/surah").openConnection().apply {
@@ -419,6 +441,11 @@ private fun QuranContent(ink: Color, muted: Color) {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf(false) }
     var showSurahPicker by remember { mutableStateOf(false) }
+    var showReciterPicker by remember { mutableStateOf(false) }
+    var reciters by remember { mutableStateOf(listOf(ReciterInfo("ar.alafasy", "مشاري العفاسي"))) }
+    var selectedReciter by remember { mutableStateOf("ar.alafasy") }
+    var audioUrls by remember { mutableStateOf<List<String>>(emptyList()) }
+    var currentAudioIndex by remember { mutableStateOf(0) }
     var playing by remember { mutableStateOf(false) }
     var preparing by remember { mutableStateOf(false) }
     val player = remember { MediaPlayer() }
@@ -432,9 +459,16 @@ private fun QuranContent(ink: Color, muted: Color) {
 
     LaunchedEffect(Unit) {
         try { surahs = loadSurahList() } catch (_: Exception) { error = true }
+        try {
+            val available = loadReciters()
+            if (available.isNotEmpty()) {
+                reciters = available
+                if (available.none { it.identifier == selectedReciter }) selectedReciter = available.first().identifier
+            }
+        } catch (_: Exception) { }
     }
 
-    LaunchedEffect(selectedSurah) {
+    LaunchedEffect(selectedSurah, selectedReciter) {
         loading = true
         error = false
         selectedAyah = null
@@ -446,6 +480,8 @@ private fun QuranContent(ink: Color, muted: Color) {
         try { tafsirVerses = loadTafsirVerses(selectedSurah) }
         catch (_: Exception) { tafsirVerses = emptyList() }
         finally { tafsirLoading = false }
+        try { audioUrls = loadSurahAudio(selectedSurah, selectedReciter) }
+        catch (_: Exception) { audioUrls = emptyList() }
         if (player.isPlaying || preparing) {
             runCatching { player.stop() }
             preparing = false
@@ -493,7 +529,12 @@ private fun QuranContent(ink: Color, muted: Color) {
                                 }
                             }.padding(horizontal = 12.dp, vertical = 12.dp)
                     )
-                    Text("مشاري العفاسي", color = ink, modifier = Modifier.align(Alignment.CenterVertically))
+                    Text(
+                        reciters.firstOrNull { it.identifier == selectedReciter }?.name ?: "اختيار القارئ",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 12.sp,
+                        modifier = Modifier.align(Alignment.CenterVertically).clickable { showReciterPicker = true }
+                    )
                 }
                 Text(
                     if (selectedAyah == null) "تفسير السورة كاملة" else "تفسير الآية رقم ${selectedAyah!! + 1}",
@@ -543,6 +584,26 @@ private fun QuranContent(ink: Color, muted: Color) {
                 }
             }
         }
+    }
+
+    if (showReciterPicker) {
+        AlertDialog(
+            onDismissRequest = { showReciterPicker = false },
+            title = { Text("اختيار القارئ") },
+            text = {
+                Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+                    reciters.forEach { reciter ->
+                        TextButton(onClick = {
+                            selectedReciter = reciter.identifier
+                            showReciterPicker = false
+                        }) {
+                            Text(reciter.name, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showReciterPicker = false }) { Text("إغلاق") } }
+        )
     }
 
     if (showSurahPicker) {
