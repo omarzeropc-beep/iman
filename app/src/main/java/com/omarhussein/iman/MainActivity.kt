@@ -1200,7 +1200,8 @@ private fun AdhanAudioSettings() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("iman_settings", android.content.Context.MODE_PRIVATE) }
     var enabled by remember { mutableStateOf(prefs.getBoolean("adhan_audio_enabled", false)) }
-    var previewPrayer by remember { mutableStateOf<String?>(null) }
+    var selectedTrack by remember { mutableStateOf(prefs.getString("adhan_track_default", "adhan_makkah_mala") ?: "adhan_makkah_mala") }
+    var previewId by remember { mutableStateOf<String?>(null) }
     var previewPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     DisposableEffect(Unit) {
         onDispose { previewPlayer?.let { runCatching { if (it.isPlaying) it.stop() }; it.release() } }
@@ -1210,59 +1211,55 @@ private fun AdhanAudioSettings() {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("الأذان الصوتي", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Text("تشغيل الأذان الكامل تلقائيًا عند دخول وقت الصلاة", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), fontSize = 11.sp)
+                    Text("ملفات محفوظة داخل التطبيق وتعمل بدون إنترنت", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), fontSize = 11.sp)
                 }
                 Switch(checked = enabled, onCheckedChange = {
                     enabled = it
                     prefs.edit().putBoolean("adhan_audio_enabled", it).apply()
                 })
             }
-            Text("أصوات الأذان المتاحة · تسجيلات الدوحة", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Text("مكتبة الأذان · ${AdhanAudioCatalog.tracks.size} تسجيلًا", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Text("الصوت الافتراضي: ${AdhanAudioCatalog.tracks.firstOrNull { it.id == selectedTrack }?.title ?: "أذان مكة"}", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
             AdhanAudioCatalog.tracks.forEach { track ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("أذان " + track.prayer, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text("تسجيل مستقل للصلاة · يحتاج إنترنت", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .55f), fontSize = 10.sp)
+                        Text(track.title, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text(track.region, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .55f), fontSize = 10.sp)
                     }
                     TextButton(onClick = {
-                        if (previewPrayer == track.prayer) {
+                        if (previewId == track.id) {
                             previewPlayer?.let { runCatching { if (it.isPlaying) it.stop() }; it.release() }
                             previewPlayer = null
-                            previewPrayer = null
+                            previewId = null
                         } else {
                             previewPlayer?.let { runCatching { if (it.isPlaying) it.stop() }; it.release() }
                             previewPlayer = null
-                            previewPrayer = track.prayer
-                            val next = MediaPlayer()
-                            previewPlayer = next
-                            next.setAudioAttributes(android.media.AudioAttributes.Builder()
-                                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                            next.setOnPreparedListener { it.start() }
-                            next.setOnCompletionListener {
-                                it.release()
-                                if (previewPlayer === it) previewPlayer = null
-                                previewPrayer = null
-                            }
-                            next.setOnErrorListener { mp, _, _ ->
-                                mp.release()
-                                if (previewPlayer === mp) previewPlayer = null
-                                previewPrayer = null
-                                Toast.makeText(context, "تعذر تشغيل الصوت. تحقق من الإنترنت.", Toast.LENGTH_SHORT).show()
-                                true
-                            }
-                            runCatching { next.setDataSource(track.url); next.prepareAsync() }
-                                .onFailure {
-                                    next.release()
-                                    previewPlayer = null
-                                    previewPrayer = null
-                                    Toast.makeText(context, "تعذر تحميل الصوت.", Toast.LENGTH_SHORT).show()
+                            val resourceId = track.resourceId(context)
+                            if (resourceId == 0) Toast.makeText(context, "ملف الصوت غير موجود في نسخة البناء", Toast.LENGTH_SHORT).show()
+                            else {
+                                val player = MediaPlayer.create(context, resourceId)
+                                if (player == null) Toast.makeText(context, "تعذر فتح ملف الصوت", Toast.LENGTH_SHORT).show()
+                                else {
+                                    previewPlayer = player
+                                    previewId = track.id
+                                    player.setOnCompletionListener {
+                                        it.release()
+                                        if (previewPlayer === it) previewPlayer = null
+                                        previewId = null
+                                    }
+                                    player.start()
                                 }
+                            }
                         }
-                    }) { Text(if (previewPrayer == track.prayer) "إيقاف" else "استماع", color = MaterialTheme.colorScheme.primary) }
+                    }) { Text(if (previewId == track.id) "إيقاف" else "استماع", color = MaterialTheme.colorScheme.primary) }
+                    TextButton(onClick = {
+                        selectedTrack = track.id
+                        prefs.edit().putString("adhan_track_default", track.id).apply()
+                        Toast.makeText(context, "تم اختيار ${track.title}", Toast.LENGTH_SHORT).show()
+                    }) { Text(if (selectedTrack == track.id) "مختار ✓" else "اختيار", color = MaterialTheme.colorScheme.primary) }
                 }
             }
-            Text("المصدر: Internet Archive · تسجيلات الدوحة، بترخيص Public Domain Mark 1.0. يلزم الاتصال بالإنترنت لتشغيلها.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .55f), fontSize = 10.sp, lineHeight = 15.sp)
+            Text("مصدر الملفات: Kiwifu/adhan-mp3 على GitHub. تُضمّن الملفات في APK أثناء البناء لتعمل أوفلاين. راجع المصدر والترخيص قبل النشر.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .55f), fontSize = 10.sp, lineHeight = 15.sp)
         }
     }
 }
