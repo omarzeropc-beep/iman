@@ -159,7 +159,7 @@ private fun ImanHome(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, prayer
             ) {
                 when (selected) {
                     "الرئيسية" -> HomeContent(ink = ink, muted = muted, prayerTimes = prayerTimes, prayerLoading = prayerLoading, prayerError = prayerError, selectedCity = selectedCity)
-                    "المزيد" -> SettingsContent(darkMode = darkMode, onThemeChange = onThemeChange, selectedCity = selectedCity, onCityChange = onCityChange, onNavigate = { selected = it })
+                    "المزيد" -> SettingsContent(darkMode = darkMode, onThemeChange = onThemeChange, selectedCity = selectedCity, onCityChange = onCityChange, prayerTimes = prayerTimes, onNavigate = { selected = it })
                     "القبلة" -> QiblaContent(selectedCity)
                     "التقويم" -> CalendarContent()
                     "الأذكار" -> AdhkarContent(ink = ink, muted = muted)
@@ -339,7 +339,7 @@ private fun HijriDateCard(ink: Color, muted: Color) {
 }
 
 @Composable
-private fun SettingsContent(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, selectedCity: String, onCityChange: (String) -> Unit, onNavigate: (String) -> Unit) {
+private fun SettingsContent(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, selectedCity: String, onCityChange: (String) -> Unit, prayerTimes: Map<String, String>, onNavigate: (String) -> Unit) {
     var showCityDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var alertsEnabled by remember { mutableStateOf(context.getSharedPreferences("iman_settings", android.content.Context.MODE_PRIVATE).getBoolean("prayer_alerts", false)) }
