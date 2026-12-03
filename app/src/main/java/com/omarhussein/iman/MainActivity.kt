@@ -17,13 +17,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.net.URL
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Duration
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.TimeZone
+import java.text.SimpleDateFormat
+import com.batoulapps.adhan.CalculationMethod
+import com.batoulapps.adhan.Coordinates
+import com.batoulapps.adhan.Madhab
+import com.batoulapps.adhan.PrayerTimes
+import com.batoulapps.adhan.data.DateComponents
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -320,21 +326,7 @@ private fun HijriDateCard(ink: Color, muted: Color) {
     }
     LaunchedEffect(today) {
         dateLoading = true
-        hijriDate = try {
-            withContext(Dispatchers.IO) {
-                val dateParam = today.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"))
-                val response = URL("https://api.aladhan.com/v1/gToH?date=$dateParam")
-                    .openConnection().apply {
-                        connectTimeout = 10000
-                        readTimeout = 10000
-                    }.getInputStream().bufferedReader().use { it.readText() }
-                val hijri = JSONObject(response).getJSONObject("data").getJSONObject("hijri")
-                val day = hijri.getString("day")
-                val month = hijri.getJSONObject("month").getString("ar")
-                val year = hijri.getString("year")
-                "$day $month $year هـ"
-            }
-        } catch (_: Exception) {
+        hijriDate = withContext(Dispatchers.Default) {
             runCatching {
                 java.time.chrono.HijrahDate.from(today)
                     .format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("ar", "EG"))) + " هـ"
@@ -1182,23 +1174,30 @@ internal val egyptianCities = linkedMapOf(
     "العريش" to (31.1321 to 33.8033)
 )
 
-internal suspend fun loadPrayerTimes(city: String): Map<String, String> = withContext(Dispatchers.IO) {
+internal fun calculatePrayerTimesLocal(city: String, date: LocalDate = LocalDate.now()): Map<String, String> {
     val coordinates = egyptianCities[city] ?: egyptianCities.getValue("القاهرة")
-    val endpoint = URL("https://api.aladhan.com/v1/timings?latitude=${coordinates.first}&longitude=${coordinates.second}&method=5")
-    val connection = endpoint.openConnection()
-    connection.connectTimeout = 12000
-    connection.readTimeout = 12000
-    val response = connection.getInputStream().bufferedReader().use { it.readText() }
-    val timings = JSONObject(response).getJSONObject("data").getJSONObject("timings")
-    mapOf(
-        "الفجر" to timings.getString("Fajr"),
-        "الظهر" to timings.getString("Dhuhr"),
-        "العصر" to timings.getString("Asr"),
-        "المغرب" to timings.getString("Maghrib"),
-        "العشاء" to timings.getString("Isha"),
-        "الشروق" to timings.getString("Sunrise")
+    val calculationParameters = CalculationMethod.EGYPTIAN.parameters
+    calculationParameters.madhab = Madhab.SHAFI
+    val prayerTimes = PrayerTimes(
+        Coordinates(coordinates.first, coordinates.second),
+        DateComponents(date.year, date.monthValue, date.dayOfMonth),
+        calculationParameters
+    )
+    val formatter = SimpleDateFormat("HH:mm", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("Africa/Cairo")
+    }
+    return mapOf(
+        "الفجر" to formatter.format(prayerTimes.fajr),
+        "الشروق" to formatter.format(prayerTimes.sunrise),
+        "الظهر" to formatter.format(prayerTimes.dhuhr),
+        "العصر" to formatter.format(prayerTimes.asr),
+        "المغرب" to formatter.format(prayerTimes.maghrib),
+        "العشاء" to formatter.format(prayerTimes.isha)
     )
 }
+
+internal suspend fun loadPrayerTimes(city: String): Map<String, String> =
+    withContext(Dispatchers.Default) { calculatePrayerTimesLocal(city) }
 
 private fun formatAudioTime(milliseconds: Int): String {
     val totalSeconds = (milliseconds.coerceAtLeast(0) / 1000)
