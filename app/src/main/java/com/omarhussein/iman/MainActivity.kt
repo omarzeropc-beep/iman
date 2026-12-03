@@ -1,6 +1,10 @@
 package com.omarhussein.iman
 
 import android.os.Bundle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.URL
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -32,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,8 +57,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             var darkMode by remember { mutableStateOf(false) }
+            var prayerTimes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+            var prayerLoading by remember { mutableStateOf(true) }
+            var prayerError by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                prayerLoading = true
+                prayerError = false
+                try { prayerTimes = loadCairoPrayerTimes() }
+                catch (_: Exception) { prayerError = true }
+                finally { prayerLoading = false }
+            }
             ImanTheme(darkTheme = darkMode) {
-                ImanHome(darkMode = darkMode, onThemeChange = { darkMode = it })
+                ImanHome(darkMode, { darkMode = it }, prayerTimes, prayerLoading, prayerError)
             }
         }
     }
@@ -63,7 +78,7 @@ private val Royal = Color(0xFF403052)
 private val Champagne = Color(0xFFD6BD91)
 
 @Composable
-private fun ImanHome(darkMode: Boolean, onThemeChange: (Boolean) -> Unit) {
+private fun ImanHome(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, prayerTimes: Map<String, String>, prayerLoading: Boolean, prayerError: Boolean) {
     var selected by remember { mutableStateOf("الرئيسية") }
     val ink = MaterialTheme.colorScheme.onBackground
     val muted = ink.copy(alpha = .62f)
@@ -106,7 +121,7 @@ private fun ImanHome(darkMode: Boolean, onThemeChange: (Boolean) -> Unit) {
             }
 
             when (selected) {
-                "الرئيسية" -> HomeContent(ink = ink, muted = muted)
+                "الرئيسية" -> HomeContent(ink = ink, muted = muted, prayerTimes = prayerTimes, prayerLoading = prayerLoading, prayerError = prayerError)
                 "المزيد" -> SettingsContent(darkMode = darkMode, onThemeChange = onThemeChange)
                 else -> SectionPlaceholder(title = selected, ink = ink, muted = muted)
             }
@@ -135,7 +150,7 @@ private fun ImanHome(darkMode: Boolean, onThemeChange: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun HomeContent(ink: Color, muted: Color) {
+private fun HomeContent(ink: Color, muted: Color, prayerTimes: Map<String, String>, prayerLoading: Boolean, prayerError: Boolean) {
     GlassSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp)) {
             Text("الصلاة القادمة", color = muted, fontSize = 14.sp)
@@ -157,7 +172,8 @@ private fun HomeContent(ink: Color, muted: Color) {
         Text("مواقيت الصلاة", color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         GlassSurface(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                listOf("الفجر" to "--:--", "الظهر" to "--:--", "العصر" to "--:--", "المغرب" to "--:--", "العشاء" to "--:--").forEach { (name, time) ->
+                listOf("الفجر", "الظهر", "العصر", "المغرب", "العشاء").forEach { name ->
+                    val time = prayerTimes[name] ?: if (prayerLoading) "..." else "--:--"
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(name, color = muted, fontSize = 11.sp)
                         Text(time, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -165,6 +181,15 @@ private fun HomeContent(ink: Color, muted: Color) {
                 }
             }
         }
+        Text(
+            when {
+                prayerLoading -> "جاري تحميل مواقيت الصلاة للقاهرة..."
+                prayerError -> "تعذر الاتصال بخدمة المواقيت. تحقق من الإنترنت."
+                else -> "المواقيت محسوبة للقاهرة وفق الهيئة المصرية العامة للمساحة"
+            },
+            color = muted,
+            fontSize = 11.sp
+        )
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("وردك اليوم", color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -221,4 +246,21 @@ private fun GlassSurface(modifier: Modifier = Modifier, content: @Composable () 
         color = MaterialTheme.colorScheme.surface.copy(alpha = .76f),
         shadowElevation = 8.dp
     ) { content() }
+}
+
+
+private suspend fun loadCairoPrayerTimes(): Map<String, String> = withContext(Dispatchers.IO) {
+    val endpoint = URL("https://api.aladhan.com/v1/timings?latitude=30.0444&longitude=31.2357&method=5")
+    val connection = endpoint.openConnection()
+    connection.connectTimeout = 12000
+    connection.readTimeout = 12000
+    val response = connection.getInputStream().bufferedReader().use { it.readText() }
+    val timings = JSONObject(response).getJSONObject("data").getJSONObject("timings")
+    mapOf(
+        "الفجر" to timings.getString("Fajr"),
+        "الظهر" to timings.getString("Dhuhr"),
+        "العصر" to timings.getString("Asr"),
+        "المغرب" to timings.getString("Maghrib"),
+        "العشاء" to timings.getString("Isha")
+    )
 }
