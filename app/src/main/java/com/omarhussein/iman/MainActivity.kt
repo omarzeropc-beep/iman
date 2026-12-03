@@ -917,35 +917,74 @@ private fun QuranContent(ink: Color, muted: Color) {
 @Composable
 private fun CalendarContent() {
     val today = LocalDate.now()
-    val formatter = DateTimeFormatter.ofPattern("EEEE، d MMMM yyyy", Locale("ar", "EG"))
-    val offset = today.withDayOfMonth(1).dayOfWeek.value % 7
-    val count = today.lengthOfMonth()
+    var displayedMonth by remember { mutableStateOf(today.withDayOfMonth(1)) }
+    var selectedDate by remember { mutableStateOf(today) }
+    val monthFormatter = remember { DateTimeFormatter.ofPattern("MMMM yyyy", Locale("ar", "EG")) }
+    val dayFormatter = remember { DateTimeFormatter.ofPattern("EEEE، d MMMM yyyy", Locale("ar", "EG")) }
+    val firstDay = displayedMonth.withDayOfMonth(1)
+    val offset = firstDay.dayOfWeek.value % 7
+    val count = displayedMonth.lengthOfMonth()
+    val cells = (0 until offset).map { 0 } + (1..count).toList()
+    val hijriDate = remember(selectedDate) {
+        runCatching {
+            java.time.chrono.HijrahDate.from(selectedDate)
+                .format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("ar", "EG"))) + " هـ"
+        }.getOrNull()
+    }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("التقويم", color = MaterialTheme.colorScheme.onBackground, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         GlassSurface(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("اليوم", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                Text(today.format(formatter), color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text("التاريخ الهجري متاح في بطاقة الرئيسية ويتحدث من خدمة التقويم.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f), fontSize = 12.sp)
+                Text("اليوم المحدد", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text(selectedDate.format(dayFormatter), color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(hijriDate ?: "تعذر تحويل التاريخ الهجري على هذا الجهاز", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .68f), fontSize = 13.sp)
+                if (selectedDate == today) Text("هذا هو تاريخ اليوم", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
             }
         }
         GlassSurface(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(today.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale("ar", "EG"))), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                    listOf("ح", "ن", "ث", "ر", "خ", "ج", "س").forEach { Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("السابق", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+                        displayedMonth = displayedMonth.minusMonths(1)
+                    }.padding(8.dp))
+                    Text(displayedMonth.format(monthFormatter), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text("التالي", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+                        displayedMonth = displayedMonth.plusMonths(1)
+                    }.padding(8.dp))
                 }
-                val cells = (0 until offset).map { 0 } + (1..count).toList()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                    listOf("ح", "ن", "ث", "ر", "خ", "ج", "س").forEach {
+                        Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
+                }
                 cells.chunked(7).forEach { week ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                         week.forEach { day ->
-                            Box(Modifier.size(34.dp).clip(CircleShape).background(if (day == today.dayOfMonth) MaterialTheme.colorScheme.primary else Color.Transparent), contentAlignment = Alignment.Center) {
-                                Text(if (day == 0) "" else day.toString(), color = if (day == today.dayOfMonth) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
+                            if (day == 0) {
+                                Spacer(Modifier.size(36.dp))
+                            } else {
+                                val date = displayedMonth.withDayOfMonth(day)
+                                val active = date == selectedDate
+                                Box(
+                                    Modifier.size(36.dp).clip(CircleShape)
+                                        .background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent)
+                                        .clickable { selectedDate = date },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        day.toString(),
+                                        color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (date == today) FontWeight.ExtraBold else FontWeight.Normal
+                                    )
+                                }
                             }
                         }
-                        repeat(7 - week.size) { Spacer(Modifier.size(34.dp)) }
+                        repeat(7 - week.size) { Spacer(Modifier.size(36.dp)) }
                     }
                 }
+                Text("اضغط على أي يوم لعرض تاريخه الهجري والميلادي.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), fontSize = 11.sp)
+                Text("قد يختلف التاريخ الهجري يومًا حسب الرؤية الشرعية.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), fontSize = 11.sp)
             }
         }
     }
