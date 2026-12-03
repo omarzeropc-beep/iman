@@ -18,10 +18,10 @@ private val LightColors = lightColorScheme(
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFD6BD91),
+    primary = Color(0xFFE0C99E),
     secondary = Color(0xFFB9A0D0),
     background = Color(0xFF17131D),
-    surface = Color(0xFF251E2D),
+    surface = Color(0xFF2B2334),
     onPrimary = Color(0xFF241A2D),
     onSecondary = Color(0xFF241A2D),
     onBackground = Color(0xFFF5EFF8),
@@ -29,9 +29,9 @@ private val DarkColors = darkColorScheme(
 )
 
 @Composable
-fun ImanTheme(content: @Composable () -> Unit) {
+fun ImanTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = LightColors,
+        colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = MaterialTheme.typography,
         content = content
     )
