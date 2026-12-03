@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
@@ -211,7 +212,7 @@ private fun HomeContent(ink: Color, muted: Color, prayerTimes: Map<String, Strin
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("مواقيت الصلاة · $selectedCity", color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         GlassSurface(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 listOf("الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء").forEach { name ->
                     val time = prayerTimes[name] ?: if (prayerLoading) "..." else "--:--"
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -322,7 +323,7 @@ private fun AdhkarContent(ink: Color, muted: Color) {
     ) {
         Text("الأذكار والتسبيح", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
         Text("اجعل لسانك رطبًا بذكر الله", color = muted, fontSize = 13.sp)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             categories.forEach { item ->
                 Text(
                     item,
