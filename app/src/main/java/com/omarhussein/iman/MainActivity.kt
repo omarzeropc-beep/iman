@@ -54,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -310,8 +311,10 @@ private val dailyAdhkar = listOf(
 
 @Composable
 private fun AdhkarContent(ink: Color, muted: Color) {
+    val context = LocalContext.current
+    val counterPrefs = remember { context.getSharedPreferences("iman_adhkar", android.content.Context.MODE_PRIVATE) }
     var category by remember { mutableStateOf("الكل") }
-    var counts by remember { mutableStateOf(List(dailyAdhkar.size) { 0 }) }
+    var counts by remember { mutableStateOf(List(dailyAdhkar.size) { counterPrefs.getInt("count_$it", 0) }) }
     val categories = listOf("الكل", "أذكار الصباح والمساء", "بعد الصلاة", "التسبيح")
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -341,14 +344,14 @@ private fun AdhkarContent(ink: Color, muted: Color) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("${counts[index]} / ${dhikr.target}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("إعادة", color = muted, fontSize = 12.sp, modifier = Modifier.clickable { counts = counts.toMutableList().also { it[index] = 0 } }.padding(8.dp))
+                                Text("إعادة", color = muted, fontSize = 12.sp, modifier = Modifier.clickable { counts = counts.toMutableList().also { it[index] = 0 }; counterPrefs.edit().putInt("count_$index", 0).apply() }.padding(8.dp))
                                 Text(
                                     if (counts[index] >= dhikr.target) "اكتمل ✓" else "سبّح +",
                                     color = MaterialTheme.colorScheme.onPrimary,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.clip(RoundedCornerShape(14.dp))
                                         .background(MaterialTheme.colorScheme.primary)
-                                        .clickable { if (counts[index] < dhikr.target) counts = counts.toMutableList().also { it[index] = it[index] + 1 } }
+                                        .clickable { if (counts[index] < dhikr.target) counts = counts.toMutableList().also { it[index] = it[index] + 1 }; counterPrefs.edit().putInt("count_$index", counts[index] + 1).apply() }
                                         .padding(horizontal = 16.dp, vertical = 10.dp)
                                 )
                             }
