@@ -5,6 +5,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.widget.Toast
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.media.MediaPlayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -69,6 +73,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -150,7 +155,9 @@ private fun ImanHome(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, prayer
             ) {
                 when (selected) {
                     "الرئيسية" -> HomeContent(ink = ink, muted = muted, prayerTimes = prayerTimes, prayerLoading = prayerLoading, prayerError = prayerError, selectedCity = selectedCity)
-                    "المزيد" -> SettingsContent(darkMode = darkMode, onThemeChange = onThemeChange, selectedCity = selectedCity, onCityChange = onCityChange)
+                    "المزيد" -> SettingsContent(darkMode = darkMode, onThemeChange = onThemeChange, selectedCity = selectedCity, onCityChange = onCityChange, onNavigate = { selected = it })
+                    "القبلة" -> QiblaContent(selectedCity)
+                    "التقويم" -> CalendarContent()
                     "الأذكار" -> AdhkarContent(ink = ink, muted = muted)
                     "القرآن" -> QuranContent(ink = ink, muted = muted)
                     "الإذاعة" -> RadioContent(ink = ink, muted = muted)
@@ -328,7 +335,7 @@ private fun HijriDateCard(ink: Color, muted: Color) {
 }
 
 @Composable
-private fun SettingsContent(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, selectedCity: String, onCityChange: (String) -> Unit) {
+private fun SettingsContent(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, selectedCity: String, onCityChange: (String) -> Unit, onNavigate: (String) -> Unit) {
     var showCityDialog by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("الإعدادات", color = MaterialTheme.colorScheme.onBackground, fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -356,6 +363,13 @@ private fun SettingsContent(darkMode: Boolean, onThemeChange: (Boolean) -> Unit,
                     Text("المواقيت الحالية: $selectedCity", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), fontSize = 12.sp)
                 }
                 Text("تغيير", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+        }
+        GlassSurface(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("أدوات إسلامية", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("اتجاه القبلة", color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth().clickable { onNavigate("القبلة") }.padding(vertical = 10.dp))
+                Text("التقويم", color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth().clickable { onNavigate("التقويم") }.padding(vertical = 10.dp))
             }
         }
         Text("تقدر تغيّر المظهر والمدينة في أي وقت.", color = MaterialTheme.colorScheme.onBackground.copy(alpha = .65f), fontSize = 13.sp)
@@ -789,6 +803,96 @@ private fun QuranContent(ink: Color, muted: Color) {
     }
 }
 
+
+
+@Composable
+private fun CalendarContent() {
+    val today = LocalDate.now()
+    val formatter = DateTimeFormatter.ofPattern("EEEE، d MMMM yyyy", Locale("ar", "EG"))
+    val offset = today.withDayOfMonth(1).dayOfWeek.value % 7
+    val count = today.lengthOfMonth()
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("التقويم", color = MaterialTheme.colorScheme.onBackground, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        GlassSurface(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("اليوم", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text(today.format(formatter), color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text("التاريخ الهجري متاح في بطاقة الرئيسية ويتحدث من خدمة التقويم.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f), fontSize = 12.sp)
+            }
+        }
+        GlassSurface(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(today.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale("ar", "EG"))), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                    listOf("ح", "ن", "ث", "ر", "خ", "ج", "س").forEach { Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
+                }
+                val cells = (0 until offset).map { 0 } + (1..count).toList()
+                cells.chunked(7).forEach { week ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                        week.forEach { day ->
+                            Box(Modifier.size(34.dp).clip(CircleShape).background(if (day == today.dayOfMonth) MaterialTheme.colorScheme.primary else Color.Transparent), contentAlignment = Alignment.Center) {
+                                Text(if (day == 0) "" else day.toString(), color = if (day == today.dayOfMonth) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
+                            }
+                        }
+                        repeat(7 - week.size) { Spacer(Modifier.size(34.dp)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun qiblaBearing(latitude: Double, longitude: Double): Float {
+    val kaabaLat = Math.toRadians(21.4225)
+    val kaabaLon = Math.toRadians(39.8262)
+    val lat = Math.toRadians(latitude)
+    val deltaLon = kaabaLon - Math.toRadians(longitude)
+    val y = kotlin.math.sin(deltaLon)
+    val x = kotlin.math.cos(lat) * kotlin.math.tan(kaabaLat) - kotlin.math.sin(lat) * kotlin.math.cos(deltaLon)
+    return ((Math.toDegrees(kotlin.math.atan2(y, x)) + 360.0) % 360.0).toFloat()
+}
+
+@Composable
+private fun QiblaContent(city: String) {
+    val context = LocalContext.current
+    val coords = egyptianCities[city] ?: egyptianCities.getValue("القاهرة")
+    val bearing = remember(city) { qiblaBearing(coords.first, coords.second) }
+    var azimuth by remember { mutableStateOf(0f) }
+    var sensorAvailable by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        val manager = context.getSystemService(android.content.Context.SENSOR_SERVICE) as SensorManager
+        val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        sensorAvailable = sensor != null
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val matrix = FloatArray(9)
+                val orientation = FloatArray(3)
+                SensorManager.getRotationMatrixFromVector(matrix, event.values)
+                SensorManager.getOrientation(matrix, orientation)
+                azimuth = (Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        if (sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        onDispose { manager.unregisterListener(listener) }
+    }
+    val relative = (bearing - azimuth + 360f) % 360f
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+        Text("اتجاه القبلة", color = MaterialTheme.colorScheme.onBackground, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        GlassSurface(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("الكعبة المشرفة", color = MaterialTheme.colorScheme.primary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Box(Modifier.size(210.dp).border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = .25f), CircleShape), contentAlignment = Alignment.Center) {
+                    Text("N", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f), modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
+                    Text("➤", color = MaterialTheme.colorScheme.primary, fontSize = 66.sp, modifier = Modifier.rotate(relative))
+                }
+                Text("اتجاه القبلة من " + city + ": " + bearing.toInt() + "° من الشمال", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                Text(if (sensorAvailable) "حرّك الهاتف ببطء حتى يشير السهم إلى اتجاه القبلة." else "مستشعر البوصلة غير متوفر؛ الاتجاه محسوب من موقع المدينة.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f), fontSize = 12.sp)
+                Text("تأكد من معايرة بوصلة الهاتف وابتعد عن المعادن والمغناطيس.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f), fontSize = 11.sp)
+            }
+        }
+    }
+}
 
 @Composable
 private fun RadioContent(ink: Color, muted: Color) {
