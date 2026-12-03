@@ -19,6 +19,7 @@ private const val PRAYER_CHANNEL = "iman_prayer_alerts"
 fun schedulePrayerAlerts(context: Context, times: Map<String, String>, enabled: Boolean) {
     context.getSharedPreferences("iman_settings", Context.MODE_PRIVATE).edit()
         .putString("prayer_times_json", JSONObject(times).toString()).apply()
+    PrayerWidgetProvider.refreshAll(context)
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val names = listOf("الفجر", "الظهر", "العصر", "المغرب", "العشاء")
     names.forEachIndexed { index, name ->
