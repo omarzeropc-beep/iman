@@ -135,6 +135,7 @@ private fun ImanHome(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, prayer
             when (selected) {
                 "الرئيسية" -> HomeContent(ink = ink, muted = muted, prayerTimes = prayerTimes, prayerLoading = prayerLoading, prayerError = prayerError, selectedCity = selectedCity)
                 "المزيد" -> SettingsContent(darkMode = darkMode, onThemeChange = onThemeChange, selectedCity = selectedCity, onCityChange = onCityChange)
+                "الأذكار" -> AdhkarContent(ink = ink, muted = muted)
                 else -> SectionPlaceholder(title = selected, ink = ink, muted = muted)
             }
 
@@ -290,6 +291,72 @@ private fun SettingsContent(darkMode: Boolean, onThemeChange: (Boolean) -> Unit,
             },
             confirmButton = { TextButton(onClick = { showCityDialog = false }) { Text("إغلاق") } }
         )
+    }
+}
+
+
+private data class Dhikr(val title: String, val text: String, val target: Int)
+
+private val dailyAdhkar = listOf(
+    Dhikr("أذكار الصباح والمساء", "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ", 100),
+    Dhikr("أذكار الصباح والمساء", "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ", 100),
+    Dhikr("أذكار الصباح والمساء", "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ", 100),
+    Dhikr("بعد الصلاة", "أَسْتَغْفِرُ اللَّهَ", 3),
+    Dhikr("بعد الصلاة", "اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ، تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ", 1),
+    Dhikr("التسبيح", "سُبْحَانَ اللَّهِ", 33),
+    Dhikr("التسبيح", "الْحَمْدُ لِلَّهِ", 33),
+    Dhikr("التسبيح", "اللَّهُ أَكْبَرُ", 34)
+)
+
+@Composable
+private fun AdhkarContent(ink: Color, muted: Color) {
+    var category by remember { mutableStateOf("الكل") }
+    var counts by remember { mutableStateOf(List(dailyAdhkar.size) { 0 }) }
+    val categories = listOf("الكل", "أذكار الصباح والمساء", "بعد الصلاة", "التسبيح")
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("الأذكار والتسبيح", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text("اجعل لسانك رطبًا بذكر الله", color = muted, fontSize = 13.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            categories.forEach { item ->
+                Text(
+                    item,
+                    color = if (category == item) MaterialTheme.colorScheme.onPrimary else ink,
+                    fontSize = 10.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(18.dp))
+                        .background(if (category == item) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface.copy(alpha = .75f))
+                        .clickable { category = item }
+                        .padding(horizontal = 10.dp, vertical = 9.dp)
+                )
+            }
+        }
+        dailyAdhkar.forEachIndexed { index, dhikr ->
+            if (category == "الكل" || category == dhikr.title) {
+                GlassSurface(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(dhikr.title, color = muted, fontSize = 11.sp)
+                        Text(dhikr.text, color = ink, fontSize = 19.sp, fontWeight = FontWeight.Medium)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("${counts[index]} / ${dhikr.target}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("إعادة", color = muted, fontSize = 12.sp, modifier = Modifier.clickable { counts = counts.toMutableList().also { it[index] = 0 } }.padding(8.dp))
+                                Text(
+                                    if (counts[index] >= dhikr.target) "اكتمل ✓" else "سبّح +",
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clip(RoundedCornerShape(14.dp))
+                                        .background(MaterialTheme.colorScheme.primary)
+                                        .clickable { if (counts[index] < dhikr.target) counts = counts.toMutableList().also { it[index] = it[index] + 1 } }
+                                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
