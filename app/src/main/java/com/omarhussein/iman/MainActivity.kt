@@ -96,11 +96,20 @@ class MainActivity : ComponentActivity() {
             var prayerError by remember { mutableStateOf(false) }
             var selectedCity by remember { mutableStateOf(getSharedPreferences("iman_settings", MODE_PRIVATE).getString("city", "القاهرة") ?: "القاهرة") }
             LaunchedEffect(selectedCity) {
-                prayerLoading = true
-                prayerError = false
-                try { prayerTimes = loadPrayerTimes(selectedCity); schedulePrayerAlerts(this@MainActivity, prayerTimes, getSharedPreferences("iman_settings", MODE_PRIVATE).getBoolean("prayer_alerts", false)) }
-                catch (_: Exception) { prayerError = true }
-                finally { prayerLoading = false }
+                while (true) {
+                    if (prayerTimes.isEmpty()) prayerLoading = true
+                    prayerError = false
+                    try {
+                        val latestTimes = loadPrayerTimes(selectedCity)
+                        prayerTimes = latestTimes
+                        schedulePrayerAlerts(this@MainActivity, latestTimes, getSharedPreferences("iman_settings", MODE_PRIVATE).getBoolean("prayer_alerts", false))
+                    } catch (_: Exception) {
+                        prayerError = true
+                    } finally {
+                        prayerLoading = false
+                    }
+                    delay(if (prayerError) 30 * 60 * 1000L else 6 * 60 * 60 * 1000L)
+                }
             }
             ImanTheme(darkTheme = darkMode) {
                 ImanHome(darkMode, { value -> darkMode = value; getSharedPreferences("iman_settings", MODE_PRIVATE).edit().putBoolean("dark_mode", value).apply() }, prayerTimes, prayerLoading, prayerError, selectedCity, { city -> selectedCity = city; getSharedPreferences("iman_settings", MODE_PRIVATE).edit().putString("city", city).apply() })
