@@ -629,11 +629,13 @@ private suspend fun loadSurahVerses(number: Int): List<String> = withContext(Dis
 
 @Composable
 private fun QuranContent(ink: Color, muted: Color) {
+    val context = LocalContext.current
+    val readingPrefs = remember { context.getSharedPreferences("iman_quran_reading", android.content.Context.MODE_PRIVATE) }
     var surahs by remember { mutableStateOf<List<SurahInfo>>(emptyList()) }
-    var selectedSurah by remember { mutableStateOf(1) }
+    var selectedSurah by remember { mutableStateOf(readingPrefs.getInt("last_surah", 1).coerceIn(1, 114)) }
     var verses by remember { mutableStateOf<List<String>>(emptyList()) }
     var tafsirVerses by remember { mutableStateOf<List<String>>(emptyList()) }
-    var selectedAyah by remember { mutableStateOf<Int?>(null) }
+    var selectedAyah by remember { mutableStateOf<Int?>(readingPrefs.getInt("last_ayah", -1).takeIf { it >= 0 }) }
     var showTafsir by remember { mutableStateOf(false) }
     var tafsirLoading by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
@@ -641,7 +643,7 @@ private fun QuranContent(ink: Color, muted: Color) {
     var showSurahPicker by remember { mutableStateOf(false) }
     var showReciterPicker by remember { mutableStateOf(false) }
     var reciters by remember { mutableStateOf(listOf(ReciterInfo("ar.alafasy", "مشاري العفاسي"))) }
-    var selectedReciter by remember { mutableStateOf("ar.alafasy") }
+    var selectedReciter by remember { mutableStateOf(readingPrefs.getString("last_reciter", "ar.alafasy") ?: "ar.alafasy") }
     var audioUrls by remember { mutableStateOf<List<String>>(emptyList()) }
     var currentAudioIndex by remember { mutableStateOf(0) }
     var playing by remember { mutableStateOf(false) }
@@ -684,6 +686,10 @@ private fun QuranContent(ink: Color, muted: Color) {
             runCatching { player.stop() }
             runCatching { player.release() }
         }
+    }
+
+    LaunchedEffect(selectedSurah, selectedAyah, selectedReciter) {
+        readingPrefs.edit().putInt("last_surah", selectedSurah).putInt("last_ayah", selectedAyah ?: -1).putString("last_reciter", selectedReciter).apply()
     }
 
     LaunchedEffect(Unit) {
