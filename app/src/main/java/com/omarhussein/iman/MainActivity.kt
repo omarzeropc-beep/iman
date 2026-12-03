@@ -1,6 +1,10 @@
 package com.omarhussein.iman
 
 import android.os.Bundle
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.widget.Toast
 import android.media.MediaPlayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -355,6 +359,7 @@ private fun SettingsContent(darkMode: Boolean, onThemeChange: (Boolean) -> Unit,
             }
         }
         Text("تقدر تغيّر المظهر والمدينة في أي وقت.", color = MaterialTheme.colorScheme.onBackground.copy(alpha = .65f), fontSize = 13.sp)
+        DailyHadithContent()
     }
     if (showCityDialog) {
         AlertDialog(
@@ -374,6 +379,51 @@ private fun SettingsContent(darkMode: Boolean, onThemeChange: (Boolean) -> Unit,
     }
 }
 
+
+
+private data class DailyHadith(val text: String, val source: String)
+
+private val verifiedHadiths = listOf(
+    DailyHadith("إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى.", "صحيح البخاري · كتاب بدء الوحي · حديث ١"),
+    DailyHadith("من كان يؤمن بالله واليوم الآخر فليقل خيرًا أو ليصمت.", "صحيح البخاري · كتاب الأدب · حديث ٦٠١٨"),
+    DailyHadith("يسّروا ولا تعسّروا، وبشّروا ولا تنفّروا.", "صحيح البخاري · كتاب العلم · حديث ٦٩"),
+    DailyHadith("لا يؤمن أحدكم حتى يحب لأخيه ما يحب لنفسه.", "صحيح البخاري · كتاب الإيمان · حديث ١٣"),
+    DailyHadith("المسلم من سلم المسلمون من لسانه ويده.", "صحيح البخاري · كتاب الإيمان · حديث ١٠")
+)
+
+@Composable
+private fun DailyHadithContent() {
+    val context = LocalContext.current
+    val dayIndex = remember { (LocalDate.now().toEpochDay() % verifiedHadiths.size).toInt() }
+    val hadith = verifiedHadiths[dayIndex]
+    val prefs = remember { context.getSharedPreferences("iman_hadith", android.content.Context.MODE_PRIVATE) }
+    var saved by remember { mutableStateOf(prefs.getBoolean("saved_$dayIndex", false)) }
+    GlassSurface(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("حديث اليوم", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text(hadith.text, color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp, lineHeight = 31.sp)
+            Text(hadith.source, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), fontSize = 11.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("نسخ", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable {
+                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("حديث اليوم", "${hadith.text}\n${hadith.source}"))
+                    Toast.makeText(context, "تم نسخ الحديث", Toast.LENGTH_SHORT).show()
+                }.padding(8.dp))
+                Text("مشاركة", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "${hadith.text}\n${hadith.source}")
+                    }
+                    context.startActivity(Intent.createChooser(intent, "مشاركة حديث اليوم"))
+                }.padding(8.dp))
+                Text(if (saved) "محفوظ ✓" else "حفظ", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable {
+                    saved = !saved
+                    prefs.edit().putBoolean("saved_$dayIndex", saved).apply()
+                }.padding(8.dp))
+            }
+        }
+    }
+}
 
 private data class Dhikr(val title: String, val text: String, val target: Int)
 
