@@ -88,11 +88,12 @@ class PrayerBootReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         val prefs = context.getSharedPreferences("iman_settings", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("prayer_alerts", false)) return
-        val raw = prefs.getString("prayer_times_json", null) ?: return
-        val times = runCatching {
-            val json = JSONObject(raw)
-            json.keys().asSequence().associateWith { key -> json.getString(key) }
-        }.getOrNull() ?: return
+        val city = prefs.getString("city", "القاهرة") ?: "القاهرة"
+        val times = runCatching { calculatePrayerTimesLocal(city) }.getOrNull() ?: return
+        prefs.edit().putString("prayer_times_json", JSONObject(times).toString())
+            .putString("cached_prayer_times", JSONObject(times).toString())
+            .putString("cached_prayer_city", city)
+            .putString("cached_prayer_date", java.time.LocalDate.now().toString()).apply()
         schedulePrayerAlerts(context, times, true)
     }
 }
