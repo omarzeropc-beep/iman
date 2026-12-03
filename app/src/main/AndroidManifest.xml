@@ -6,6 +6,8 @@
     <application
         android:allowBackup="true"
         android:label="إيمان"
+        android:icon="@drawable/ic_iman"
+        android:roundIcon="@drawable/ic_iman"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <receiver android:name=".PrayerAlarmReceiver" android:enabled="true" android:exported="false" />
