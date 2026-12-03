@@ -731,11 +731,13 @@ private fun QuranContent(ink: Color, muted: Color) {
         finally { tafsirLoading = false }
         try { audioUrls = loadSurahAudio(selectedSurah, selectedReciter) }
         catch (_: Exception) { audioUrls = emptyList() }
-        if (player.isPlaying || preparing) {
+        if (player.isPlaying || preparing || paused) {
             runCatching { player.stop() }
             preparing = false
             playing = false
             paused = false
+            audioPosition = 0
+            audioDuration = 0
         }
     }
 
@@ -781,7 +783,7 @@ private fun QuranContent(ink: Color, muted: Color) {
                                     audioUrls.isEmpty() -> error = true
                                     else -> {
                                         preparing = true
-                                        startAyahAudio(0)
+                                        startAyahAudio((selectedAyah ?: 0).coerceIn(0, (audioUrls.size - 1).coerceAtLeast(0)))
                                     }
                                 }
                             }.padding(horizontal = 12.dp, vertical = 12.dp)
