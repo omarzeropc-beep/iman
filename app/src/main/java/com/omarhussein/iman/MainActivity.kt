@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Mosque
@@ -42,7 +42,6 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,7 +50,12 @@ import com.omarhussein.iman.ui.theme.ImanTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { ImanTheme { ImanHome() } }
+        setContent {
+            var darkMode by remember { mutableStateOf(false) }
+            ImanTheme(darkTheme = darkMode) {
+                ImanHome(darkMode = darkMode, onThemeChange = { darkMode = it })
+            }
+        }
     }
 }
 
@@ -59,24 +63,30 @@ private val Royal = Color(0xFF403052)
 private val Champagne = Color(0xFFD6BD91)
 
 @Composable
-private fun ImanHome() {
+private fun ImanHome(darkMode: Boolean, onThemeChange: (Boolean) -> Unit) {
     var selected by remember { mutableStateOf("الرئيسية") }
+    val ink = MaterialTheme.colorScheme.onBackground
+    val muted = ink.copy(alpha = .62f)
     val tabs = listOf(
-        Triple("الرئيسية", Icons.Rounded.Home, "Home"),
-        Triple("القرآن", Icons.Rounded.AutoStories, "Quran"),
-        Triple("الأذكار", Icons.Rounded.Mosque, "Dhikr"),
-        Triple("الإذاعة", Icons.Rounded.Headphones, "Radio"),
-        Triple("المزيد", Icons.Rounded.Settings, "More")
+        "الرئيسية" to Icons.Rounded.Home,
+        "القرآن" to Icons.Rounded.AutoStories,
+        "الأذكار" to Icons.Rounded.Mosque,
+        "الإذاعة" to Icons.Rounded.Headphones,
+        "المزيد" to Icons.Rounded.Settings
     )
 
     Box(
         modifier = Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFFF8F5FA), Color(0xFFECE5F1)))
+            Brush.verticalGradient(
+                if (darkMode) listOf(Color(0xFF17131D), Color(0xFF292033))
+                else listOf(Color(0xFFF8F5FA), Color(0xFFECE5F1))
+            )
         )
     ) {
         Box(
             Modifier.align(Alignment.TopEnd).padding(top = 70.dp, end = 10.dp)
-                .size(190.dp).blur(65.dp).background(Champagne.copy(alpha = .28f), CircleShape)
+                .size(190.dp).blur(65.dp)
+                .background(Champagne.copy(alpha = if (darkMode) .12f else .28f), CircleShape)
         )
         Column(
             modifier = Modifier.fillMaxSize()
@@ -86,69 +96,36 @@ private fun ImanHome() {
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text("السلام عليكم", color = Royal.copy(alpha = .65f), fontSize = 14.sp)
-                    Text("إيمان", color = Royal, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    Text("سكينةٌ في كل وقت", color = Royal.copy(alpha = .62f), fontSize = 13.sp)
+                    Text("السلام عليكم", color = muted, fontSize = 14.sp)
+                    Text("إيمان", color = ink, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Text("سكينةٌ في كل وقت", color = muted, fontSize = 13.sp)
                 }
                 GlassSurface {
-                    Text("هـ", color = Royal, fontWeight = FontWeight.Bold, modifier = Modifier.padding(14.dp))
+                    Text("هـ", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(14.dp))
                 }
             }
 
-            GlassSurface(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp)) {
-                    Text("الصلاة القادمة", color = Royal.copy(alpha = .72f), fontSize = 14.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                        Column {
-                            Text("صلاة الظهر", color = Royal, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                            Text("متبقي على الأذان", color = Royal.copy(alpha = .58f), fontSize = 13.sp)
-                        }
-                        Text("--:--", color = Royal, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(Royal.copy(alpha = .10f))) {
-                        Box(Modifier.fillMaxWidth(.42f).height(5.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(Royal, Champagne))))
-                    }
-                }
+            when (selected) {
+                "الرئيسية" -> HomeContent(ink = ink, muted = muted)
+                "المزيد" -> SettingsContent(darkMode = darkMode, onThemeChange = onThemeChange)
+                else -> SectionPlaceholder(title = selected, ink = ink, muted = muted)
             }
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("مواقيت الصلاة", color = Royal, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("عرض الكل", color = Royal.copy(alpha = .65f), fontSize = 13.sp)
-            }
-            GlassSurface(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    listOf("الفجر" to "04:45", "الظهر" to "12:00", "العصر" to "03:15", "المغرب" to "05:40", "العشاء" to "07:00").forEach { (name, time) ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(name, color = Royal.copy(alpha = .65f), fontSize = 11.sp)
-                            Text(time, color = Royal, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-
-            Text("وردك اليوم", color = Royal, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            GlassSurface(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp)) {
-                    Text("﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾", color = Royal, fontSize = 20.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(8.dp))
-                    Text("سورة الرعد · الآية ٢٨", color = Royal.copy(alpha = .58f), fontSize = 12.sp)
-                }
-            }
             Spacer(Modifier.weight(1f))
             GlassSurface(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-                    tabs.forEach { (label, icon, _) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
+                    tabs.forEach { (label, icon) ->
                         val active = selected == label
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (active) Royal.copy(alpha = .10f) else Color.Transparent)
-                                .padding(horizontal = 9.dp, vertical = 5.dp)
+                            modifier = Modifier.clip(RoundedCornerShape(15.dp))
+                                .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = .12f) else Color.Transparent)
+                                .clickable { selected = label }
+                                .padding(horizontal = 10.dp, vertical = 7.dp)
                         ) {
-                            Icon(icon, contentDescription = label, tint = if (active) Royal else Royal.copy(alpha = .48f), modifier = Modifier.size(21.dp))
-                            Text(label, color = if (active) Royal else Royal.copy(alpha = .55f), fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                            Icon(icon, contentDescription = label, tint = if (active) MaterialTheme.colorScheme.primary else muted, modifier = Modifier.size(21.dp))
+                            Text(label, color = if (active) MaterialTheme.colorScheme.primary else muted, fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
                         }
                     }
                 }
@@ -158,11 +135,90 @@ private fun ImanHome() {
 }
 
 @Composable
+private fun HomeContent(ink: Color, muted: Color) {
+    GlassSurface(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp)) {
+            Text("الصلاة القادمة", color = muted, fontSize = 14.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                Column {
+                    Text("صلاة الظهر", color = ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text("متبقي على الأذان", color = muted, fontSize = 13.sp)
+                }
+                Text("--:--", color = MaterialTheme.colorScheme.primary, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(16.dp))
+            Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(ink.copy(alpha = .10f))) {
+                Box(Modifier.fillMaxWidth(.42f).height(5.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, Champagne))))
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("مواقيت الصلاة", color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        GlassSurface(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                listOf("الفجر" to "--:--", "الظهر" to "--:--", "العصر" to "--:--", "المغرب" to "--:--", "العشاء" to "--:--").forEach { (name, time) ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(name, color = muted, fontSize = 11.sp)
+                        Text(time, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("وردك اليوم", color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        GlassSurface(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Text("﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾", color = ink, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(8.dp))
+                Text("سورة الرعد · الآية ٢٨", color = muted, fontSize = 12.sp)
+            }
+        }
+    }
+    Text("صدقة جارية لأبي وأمي وزوجتي وأهلي", color = muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun SettingsContent(darkMode: Boolean, onThemeChange: (Boolean) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("الإعدادات", color = MaterialTheme.colorScheme.onBackground, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        GlassSurface(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().clickable { onThemeChange(!darkMode) }.padding(18.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("المظهر", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(if (darkMode) "الوضع الداكن مفعّل" else "الوضع الفاتح مفعّل", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), fontSize = 12.sp)
+                }
+                Text(if (darkMode) "داكن ●" else "فاتح ○", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text("تقدر تغيّر المظهر في أي وقت بالضغط على هذا الخيار.", color = MaterialTheme.colorScheme.onBackground.copy(alpha = .65f), fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun SectionPlaceholder(title: String, ink: Color, muted: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        GlassSurface(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("القسم قيد التجهيز", color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("هنضيف محتوى القسم وخصائصه بالتدريج ضمن تطوير تطبيق إيمان.", color = muted, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
 private fun GlassSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(
-        modifier = modifier.border(1.dp, Color.White.copy(alpha = .82f), RoundedCornerShape(24.dp)),
+        modifier = modifier.border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .12f), RoundedCornerShape(24.dp)),
         shape = RoundedCornerShape(24.dp),
-        color = Color.White.copy(alpha = .58f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = .76f),
         shadowElevation = 8.dp
     ) { content() }
 }
