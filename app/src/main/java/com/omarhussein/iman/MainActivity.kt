@@ -1211,12 +1211,40 @@ private fun formatAudioTime(milliseconds: Int): String {
 private fun AdhanAudioSettings() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("iman_settings", android.content.Context.MODE_PRIVATE) }
+    val prayerTargets = listOf("الافتراضي", "الفجر", "الظهر", "العصر", "المغرب", "العشاء")
+    var selectedPrayer by remember { mutableStateOf("الافتراضي") }
+    var showPrayerPicker by remember { mutableStateOf(false) }
     var enabled by remember { mutableStateOf(prefs.getBoolean("adhan_audio_enabled", false)) }
     var selectedTrack by remember { mutableStateOf(prefs.getString("adhan_track_default", "adhan_makkah_mala") ?: "adhan_makkah_mala") }
     var previewId by remember { mutableStateOf<String?>(null) }
     var previewPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    fun preferenceKey(prayer: String): String =
+        if (prayer == "الافتراضي") "adhan_track_default" else "adhan_track_" + prayer
     DisposableEffect(Unit) {
-        onDispose { previewPlayer?.let { runCatching { if (it.isPlaying) it.stop() }; it.release() } }
+        onDispose {
+            previewPlayer?.let { player ->
+                runCatching { if (player.isPlaying) player.stop() }
+                runCatching { player.release() }
+            }
+        }
+    }
+    if (showPrayerPicker) {
+        AlertDialog(
+            onDismissRequest = { showPrayerPicker = false },
+            title = { Text("اختار الصلاة") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    prayerTargets.forEach { prayer ->
+                        TextButton(onClick = {
+                            selectedPrayer = prayer
+                            selectedTrack = prefs.getString(preferenceKey(prayer), prefs.getString("adhan_track_default", "adhan_makkah_mala")) ?: "adhan_makkah_mala"
+                            showPrayerPicker = false
+                        }) { Text(prayer) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showPrayerPicker = false }) { Text("إغلاق") } }
+        )
     }
     GlassSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1230,8 +1258,17 @@ private fun AdhanAudioSettings() {
                     prefs.edit().putBoolean("adhan_audio_enabled", it).apply()
                 })
             }
-            Text("مكتبة الأذان · ${AdhanAudioCatalog.tracks.size} تسجيلًا", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            Text("الصوت الافتراضي: ${AdhanAudioCatalog.tracks.firstOrNull { it.id == selectedTrack }?.title ?: "أذان مكة"}", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
+            Text("مكتبة الأذان · " + AdhanAudioCatalog.tracks.size + " تسجيلًا", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("تخصيص صوت الأذان", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                    Text("اختار صلاة لتحديد تسجيل مختلف لها", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f), fontSize = 11.sp)
+                }
+                TextButton(onClick = { showPrayerPicker = true }) {
+                    Text(selectedPrayer + "  ▾", color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            Text("الصوت المحدد: " + (AdhanAudioCatalog.tracks.firstOrNull { it.id == selectedTrack }?.title ?: "أذان مكة"), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
             AdhanAudioCatalog.tracks.forEach { track ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1240,11 +1277,17 @@ private fun AdhanAudioSettings() {
                     }
                     TextButton(onClick = {
                         if (previewId == track.id) {
-                            previewPlayer?.let { runCatching { if (it.isPlaying) it.stop() }; it.release() }
+                            previewPlayer?.let { player ->
+                                runCatching { if (player.isPlaying) player.stop() }
+                                runCatching { player.release() }
+                            }
                             previewPlayer = null
                             previewId = null
                         } else {
-                            previewPlayer?.let { runCatching { if (it.isPlaying) it.stop() }; it.release() }
+                            previewPlayer?.let { player ->
+                                runCatching { if (player.isPlaying) player.stop() }
+                                runCatching { player.release() }
+                            }
                             previewPlayer = null
                             val resourceId = track.resourceId(context)
                             if (resourceId == 0) Toast.makeText(context, "ملف الصوت غير موجود في نسخة البناء", Toast.LENGTH_SHORT).show()
@@ -1266,8 +1309,8 @@ private fun AdhanAudioSettings() {
                     }) { Text(if (previewId == track.id) "إيقاف" else "استماع", color = MaterialTheme.colorScheme.primary) }
                     TextButton(onClick = {
                         selectedTrack = track.id
-                        prefs.edit().putString("adhan_track_default", track.id).apply()
-                        Toast.makeText(context, "تم اختيار ${track.title}", Toast.LENGTH_SHORT).show()
+                        prefs.edit().putString(preferenceKey(selectedPrayer), track.id).apply()
+                        Toast.makeText(context, "تم حفظ الصوت لـ " + selectedPrayer, Toast.LENGTH_SHORT).show()
                     }) { Text(if (selectedTrack == track.id) "مختار ✓" else "اختيار", color = MaterialTheme.colorScheme.primary) }
                 }
             }
@@ -1275,3 +1318,4 @@ private fun AdhanAudioSettings() {
         }
     }
 }
+
