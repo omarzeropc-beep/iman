@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -207,7 +210,7 @@ private fun HomeContent(ink: Color, muted: Color, prayerTimes: Map<String, Strin
         Text("مواقيت الصلاة · $selectedCity", color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         GlassSurface(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                listOf("الفجر", "الظهر", "العصر", "المغرب", "العشاء").forEach { name ->
+                listOf("الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء").forEach { name ->
                     val time = prayerTimes[name] ?: if (prayerLoading) "..." else "--:--"
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(name, color = muted, fontSize = 11.sp)
@@ -277,7 +280,7 @@ private fun SettingsContent(darkMode: Boolean, onThemeChange: (Boolean) -> Unit,
             onDismissRequest = { showCityDialog = false },
             title = { Text("اختار المدينة") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     egyptianCities.keys.forEach { city ->
                         TextButton(onClick = { onCityChange(city); showCityDialog = false }) {
                             Text(if (city == selectedCity) "✓  $city" else city, modifier = Modifier.fillMaxWidth())
