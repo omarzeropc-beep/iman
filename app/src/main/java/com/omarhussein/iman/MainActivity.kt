@@ -12,6 +12,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Duration
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -240,6 +241,7 @@ private fun HomeContent(ink: Color, muted: Color, prayerTimes: Map<String, Strin
             fontSize = 11.sp
         )
     }
+    HijriDateCard(ink = ink, muted = muted)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("وردك اليوم", color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         GlassSurface(Modifier.fillMaxWidth()) {
@@ -251,6 +253,62 @@ private fun HomeContent(ink: Color, muted: Color, prayerTimes: Map<String, Strin
         }
     }
     Text("صدقة جارية لأبي وأمي وزوجتي وأهلي", color = muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun HijriDateCard(ink: Color, muted: Color) {
+    var hijriDate by remember { mutableStateOf<String?>(null) }
+    var dateLoading by remember { mutableStateOf(true) }
+    val today = LocalDate.now()
+    val gregorian = remember(today) {
+        today.format(DateTimeFormatter.ofPattern("dd MMMM yyyy", Locale("ar", "EG")))
+    }
+    LaunchedEffect(today) {
+        dateLoading = true
+        hijriDate = try {
+            withContext(Dispatchers.IO) {
+                val dateParam = today.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"))
+                val response = URL("https://api.aladhan.com/v1/gToH?date=$dateParam")
+                    .openConnection().apply {
+                        connectTimeout = 10000
+                        readTimeout = 10000
+                    }.getInputStream().bufferedReader().use { it.readText() }
+                val hijri = JSONObject(response).getJSONObject("data").getJSONObject("hijri")
+                val day = hijri.getString("day")
+                val month = hijri.getJSONObject("month").getString("ar")
+                val year = hijri.getString("year")
+                "$day $month $year هـ"
+            }
+        } catch (_: Exception) {
+            null
+        }
+        dateLoading = false
+    }
+    GlassSurface(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("التاريخ الهجري", color = muted, fontSize = 11.sp)
+                Text(
+                    when {
+                        dateLoading -> "جاري تحميل التاريخ…"
+                        hijriDate != null -> hijriDate!!
+                        else -> "تعذر تحميل التاريخ الهجري"
+                    },
+                    color = ink,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("التاريخ الميلادي", color = muted, fontSize = 11.sp)
+                Text(gregorian, color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
 }
 
 @Composable
