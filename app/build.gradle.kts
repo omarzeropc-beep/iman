@@ -41,6 +41,8 @@ val adhanFiles = listOf(
 val downloadAdhanAssets by tasks.registering {
     val rawDir = layout.projectDirectory.dir("src/main/res/raw")
     outputs.dir(rawDir)
+    val assetsDir = layout.projectDirectory.dir("src/main/assets")
+    outputs.dir(assetsDir)
     doLast {
         val dir = rawDir.asFile
         dir.mkdirs()
@@ -52,6 +54,21 @@ val downloadAdhanAssets by tasks.registering {
                 source.openStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
                 check(target.length() > 1024L) { "Invalid adhan audio: $resourceName" }
                 println("Downloaded offline adhan: $resourceName (${target.length()} bytes)")
+            }
+        }
+        val assets = layout.projectDirectory.dir("src/main/assets").asFile
+        assets.mkdirs()
+        listOf(
+            "quran_uthmani.json" to "https://api.alquran.cloud/v1/quran/quran-uthmani",
+            "quran_muyassar.json" to "https://api.alquran.cloud/v1/quran/ar.muyassar"
+        ).forEach { (fileName, address) ->
+            val target = assets.resolve(fileName)
+            if (!target.exists() || target.length() < 100_000L) {
+                URL(address).openStream().use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+                check(target.length() > 100_000L) { "Invalid Quran data asset: $fileName" }
+                println("Downloaded offline Quran data: $fileName (${target.length()} bytes)")
             }
         }
     }
