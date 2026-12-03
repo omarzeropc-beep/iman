@@ -1044,30 +1044,67 @@ private fun QiblaContent(city: String) {
 
 @Composable
 private fun RadioContent(ink: Color, muted: Color) {
+    val context = LocalContext.current
+    var pageLoaded by remember { mutableStateOf(false) }
+    var loadFailed by remember { mutableStateOf(false) }
+    val radioWebView = remember(context) {
+        WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = true
+            webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    pageLoaded = false
+                    loadFailed = false
+                }
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    pageLoaded = true
+                    loadFailed = false
+                }
+                @Suppress("DEPRECATION")
+                override fun onReceivedError(view: WebView?, errorCode: Int, description: String?, failingUrl: String?) {
+                    loadFailed = true
+                    pageLoaded = false
+                }
+            }
+            webChromeClient = WebChromeClient()
+            loadUrl("https://misrquran.gov.eg/")
+        }
+    }
+    DisposableEffect(radioWebView) {
+        onDispose {
+            radioWebView.stopLoading()
+            radioWebView.destroy()
+        }
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("إذاعة القرآن الكريم", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
         Text("البث الرسمي من القاهرة", color = muted, fontSize = 13.sp)
         GlassSurface(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("استمع إلى إذاعة القرآن الكريم من مصدرها الرسمي", color = ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text("اضغط تشغيل داخل المشغل لبدء البث. لن يبدأ الصوت تلقائيًا.", color = muted, fontSize = 12.sp)
+                Text(
+                    when {
+                        loadFailed -> "تعذر تحميل الموقع. تأكد من الاتصال ثم أعد المحاولة."
+                        !pageLoaded -> "جاري تحميل صفحة الإذاعة..."
+                        else -> "اضغط تشغيل داخل المشغل لبدء البث. لن يبدأ الصوت تلقائيًا."
+                    },
+                    color = muted,
+                    fontSize = 12.sp
+                )
+                if (loadFailed) {
+                    Text("إعادة المحاولة", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable {
+                            loadFailed = false
+                            pageLoaded = false
+                            radioWebView.reload()
+                        }.padding(vertical = 6.dp))
+                }
             }
         }
         AndroidView(
             modifier = Modifier.fillMaxWidth().height(620.dp).clip(RoundedCornerShape(22.dp)),
-            factory = { context ->
-                WebView(context).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.mediaPlaybackRequiresUserGesture = true
-                    webViewClient = WebViewClient()
-                    webChromeClient = WebChromeClient()
-                    loadUrl("https://misrquran.gov.eg/")
-                }
-            },
-            update = { view ->
-                if (view.url == null) view.loadUrl("https://misrquran.gov.eg/")
-            }
+            factory = { radioWebView }
         )
         Text("المصدر: الموقع الرسمي لإذاعة القرآن الكريم من القاهرة.", color = muted, fontSize = 11.sp)
     }
