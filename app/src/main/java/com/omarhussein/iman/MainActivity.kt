@@ -450,6 +450,34 @@ private fun QuranContent(ink: Color, muted: Color) {
     var preparing by remember { mutableStateOf(false) }
     val player = remember { MediaPlayer() }
 
+    fun startAyahAudio(index: Int) {
+        runCatching {
+            currentAudioIndex = index
+            player.reset()
+            player.setOnPreparedListener { mediaPlayer ->
+                mediaPlayer.start()
+                preparing = false
+                playing = true
+            }
+            player.setOnCompletionListener {
+                if (index + 1 < audioUrls.size) startAyahAudio(index + 1)
+                else { playing = false; preparing = false }
+            }
+            player.setOnErrorListener { _, _, _ ->
+                playing = false
+                preparing = false
+                error = true
+                true
+            }
+            player.setDataSource(audioUrls[index])
+            player.prepareAsync()
+        }.onFailure {
+            playing = false
+            preparing = false
+            error = true
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             runCatching { player.stop() }
@@ -516,16 +544,12 @@ private fun QuranContent(ink: Color, muted: Color) {
                                     playing = false
                                     preparing = false
                                 } else {
-                                    runCatching { player.reset() }
-                                    preparing = true
-                                    val source = "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/$selectedSurah.mp3"
-                                    runCatching {
-                                        player.setDataSource(source)
-                                        player.setOnPreparedListener { it.start(); preparing = false; playing = true }
-                                        player.setOnCompletionListener { playing = false }
-                                        player.setOnErrorListener { _, _, _ -> preparing = false; playing = false; error = true; true }
-                                        player.prepareAsync()
-                                    }.onFailure { preparing = false; error = true }
+                                    if (audioUrls.isEmpty()) {
+                                        error = true
+                                    } else {
+                                        preparing = true
+                                        startAyahAudio(0)
+                                    }
                                 }
                             }.padding(horizontal = 12.dp, vertical = 12.dp)
                     )
