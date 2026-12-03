@@ -180,25 +180,34 @@ private fun ImanHome(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, prayer
 private fun HomeContent(ink: Color, muted: Color, prayerTimes: Map<String, String>, prayerLoading: Boolean, prayerError: Boolean, selectedCity: String) {
     var nextPrayerName by remember { mutableStateOf("جاري التحديد") }
     var remainingTime by remember { mutableStateOf("--:--:--") }
+    var progressFraction by remember { mutableStateOf(0f) }
     LaunchedEffect(prayerTimes) {
         while (true) {
             if (prayerTimes.isNotEmpty()) {
                 val now = LocalDateTime.now()
                 val ordered = listOf("الفجر", "الظهر", "العصر", "المغرب", "العشاء")
-                val upcoming = ordered.mapNotNull { name ->
+                val prayerMoments = ordered.mapNotNull { name ->
                     prayerTimes[name]?.take(5)?.let { raw ->
                         runCatching {
-                            val time = LocalTime.parse(raw, DateTimeFormatter.ofPattern("HH:mm"))
-                            var dateTime = LocalDateTime.of(LocalDate.now(), time)
-                            if (!dateTime.isAfter(now)) dateTime = dateTime.plusDays(1)
-                            name to dateTime
+                            name to LocalDateTime.of(LocalDate.now(), LocalTime.parse(raw, DateTimeFormatter.ofPattern("HH:mm")))
                         }.getOrNull()
                     }
+                }
+                val upcoming = prayerMoments.map { (name, moment) ->
+                    name to if (moment.isAfter(now)) moment else moment.plusDays(1)
                 }.minByOrNull { it.second }
+                val previous = prayerMoments.map { (_, moment) ->
+                    if (moment.isAfter(now)) moment.minusDays(1) else moment
+                }.maxOrNull()
                 if (upcoming != null) {
                     nextPrayerName = upcoming.first
                     val seconds = Duration.between(now, upcoming.second).seconds.coerceAtLeast(0)
                     remainingTime = "%02d:%02d:%02d".format(seconds / 3600, (seconds % 3600) / 60, seconds % 60)
+                    if (previous != null) {
+                        val interval = Duration.between(previous, upcoming.second).seconds.coerceAtLeast(1)
+                        val elapsed = Duration.between(previous, now).seconds.coerceIn(0, interval)
+                        progressFraction = (elapsed.toFloat() / interval).coerceIn(0f, 1f)
+                    }
                 }
             }
             delay(1000)
@@ -217,7 +226,7 @@ private fun HomeContent(ink: Color, muted: Color, prayerTimes: Map<String, Strin
             }
             Spacer(Modifier.height(16.dp))
             Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(ink.copy(alpha = .10f))) {
-                Box(Modifier.fillMaxWidth(.42f).height(5.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, Champagne))))
+                Box(Modifier.fillMaxWidth(progressFraction).height(5.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, Champagne))))
             }
         }
     }
