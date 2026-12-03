@@ -1,6 +1,7 @@
 package com.omarhussein.iman
 
 import android.os.Bundle
+import android.media.MediaPlayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -48,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -138,6 +140,7 @@ private fun ImanHome(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, prayer
                 "الرئيسية" -> HomeContent(ink = ink, muted = muted, prayerTimes = prayerTimes, prayerLoading = prayerLoading, prayerError = prayerError, selectedCity = selectedCity)
                 "المزيد" -> SettingsContent(darkMode = darkMode, onThemeChange = onThemeChange, selectedCity = selectedCity, onCityChange = onCityChange)
                 "الأذكار" -> AdhkarContent(ink = ink, muted = muted)
+                "القرآن" -> QuranContent(ink = ink, muted = muted)
                 else -> SectionPlaceholder(title = selected, ink = ink, muted = muted)
             }
 
@@ -361,6 +364,146 @@ private fun AdhkarContent(ink: Color, muted: Color) {
                 }
             }
         }
+    }
+}
+
+
+private data class SurahInfo(val number: Int, val name: String, val ayahs: Int)
+
+private suspend fun loadSurahList(): List<SurahInfo> = withContext(Dispatchers.IO) {
+    val response = URL("https://api.alquran.cloud/v1/surah").openConnection().apply {
+        connectTimeout = 12000
+        readTimeout = 12000
+    }.getInputStream().bufferedReader().use { it.readText() }
+    val array = JSONObject(response).getJSONArray("data")
+    List(array.length()) { index ->
+        val item = array.getJSONObject(index)
+        SurahInfo(item.getInt("number"), item.getString("name"), item.getInt("numberOfAyahs"))
+    }
+}
+
+private suspend fun loadSurahVerses(number: Int): List<String> = withContext(Dispatchers.IO) {
+    val response = URL("https://api.alquran.cloud/v1/surah/$number").openConnection().apply {
+        connectTimeout = 12000
+        readTimeout = 12000
+    }.getInputStream().bufferedReader().use { it.readText() }
+    val array = JSONObject(response).getJSONObject("data").getJSONArray("ayahs")
+    List(array.length()) { index -> array.getJSONObject(index).getString("text") }
+}
+
+@Composable
+private fun QuranContent(ink: Color, muted: Color) {
+    val context = LocalContext.current
+    var surahs by remember { mutableStateOf<List<SurahInfo>>(emptyList()) }
+    var selectedSurah by remember { mutableStateOf(1) }
+    var verses by remember { mutableStateOf<List<String>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf(false) }
+    var showSurahPicker by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
+    var preparing by remember { mutableStateOf(false) }
+    val player = remember { MediaPlayer() }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { player.stop() }
+            player.release()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        try { surahs = loadSurahList() } catch (_: Exception) { error = true }
+    }
+
+    LaunchedEffect(selectedSurah) {
+        loading = true
+        error = false
+        try { verses = loadSurahVerses(selectedSurah) }
+        catch (_: Exception) { error = true; verses = emptyList() }
+        finally { loading = false }
+        if (player.isPlaying || preparing) {
+            runCatching { player.stop() }
+            preparing = false
+            playing = false
+        }
+    }
+
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("المصحف الشريف", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text("تلاوة واستماع للقرآن الكريم", color = muted, fontSize = 13.sp)
+        GlassSurface(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("السورة الحالية", color = muted, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text(surahs.firstOrNull { it.number == selectedSurah }?.name ?: "سورة الفاتحة", color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text(surahs.firstOrNull { it.number == selectedSurah }?.let { "${it.ayahs} آية" } ?: "جاري تحميل الفهرس", color = muted, fontSize = 12.sp)
+                    }
+                    Text("اختيار السورة", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable { showSurahPicker = true }.padding(10.dp))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        when { preparing -> "جاري تجهيز التلاوة…"; playing -> "إيقاف التلاوة"; else -> "استمع إلى السورة" },
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.primary)
+                            .clickable {
+                                if (playing || preparing) {
+                                    runCatching { player.pause() }
+                                    playing = false
+                                    preparing = false
+                                } else {
+                                    runCatching { player.reset() }
+                                    preparing = true
+                                    val source = "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/$selectedSurah.mp3"
+                                    runCatching {
+                                        player.setDataSource(source)
+                                        player.setOnPreparedListener { it.start(); preparing = false; playing = true }
+                                        player.setOnCompletionListener { playing = false }
+                                        player.setOnErrorListener { _, _, _ -> preparing = false; playing = false; error = true; true }
+                                        player.prepareAsync()
+                                    }.onFailure { preparing = false; error = true }
+                                }
+                            }.padding(horizontal = 12.dp, vertical = 12.dp)
+                    )
+                    Text("مشاري العفاسي", color = ink, modifier = Modifier.align(Alignment.CenterVertically))
+                }
+            }
+        }
+        when {
+            loading -> Text("جاري تحميل آيات السورة…", color = muted)
+            error && verses.isEmpty() -> Text("تعذر تحميل المحتوى. تحقق من الاتصال وحاول مرة أخرى.", color = muted)
+            else -> GlassSurface(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (selectedSurah != 1 && selectedSurah != 9) {
+                        Text("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", color = MaterialTheme.colorScheme.primary, fontSize = 22.sp, modifier = Modifier.fillMaxWidth())
+                    }
+                    verses.forEachIndexed { index, verse ->
+                        Text("$verse  ﴿${index + 1}﴾", color = ink, fontSize = 21.sp, lineHeight = 40.sp, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
+    }
+
+    if (showSurahPicker) {
+        AlertDialog(
+            onDismissRequest = { showSurahPicker = false },
+            title = { Text("فهرس سور القرآن") },
+            text = {
+                Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+                    if (surahs.isEmpty()) Text("جاري تحميل الفهرس…")
+                    else surahs.forEach { surah ->
+                        TextButton(onClick = { selectedSurah = surah.number; showSurahPicker = false }) {
+                            Text("${surah.number}. ${surah.name}  ·  ${surah.ayahs} آية", modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showSurahPicker = false }) { Text("إغلاق") } }
+        )
     }
 }
 
