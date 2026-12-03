@@ -706,7 +706,6 @@ private fun QuranContent(ink: Color, muted: Color) {
     LaunchedEffect(selectedSurah, selectedReciter) {
         loading = true
         error = false
-        selectedAyah = null
         showTafsir = false
         try { verses = loadSurahVerses(selectedSurah) }
         catch (_: Exception) { error = true; verses = emptyList() }
