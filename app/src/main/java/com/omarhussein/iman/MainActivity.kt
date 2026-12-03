@@ -34,7 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -126,7 +126,7 @@ private fun ImanHome(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, prayer
         )
         Column(
             modifier = Modifier.fillMaxSize()
-                .padding(WindowInsets.statusBars.asPaddingValues())
+                .padding(WindowInsets.safeDrawing.asPaddingValues())
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
@@ -387,7 +387,7 @@ private fun AdhkarContent(ink: Color, muted: Color) {
     var counts by remember { mutableStateOf(List(dailyAdhkar.size) { counterPrefs.getInt("count_$it", 0).coerceIn(0, dailyAdhkar[it].target) }) }
     val categories = listOf("الكل", "أذكار الصباح والمساء", "بعد الصلاة", "التسبيح")
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("الأذكار والتسبيح", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -550,7 +550,7 @@ private fun QuranContent(ink: Color, muted: Color) {
     DisposableEffect(Unit) {
         onDispose {
             runCatching { player.stop() }
-            player.release()
+            runCatching { player.release() }
         }
     }
 
@@ -587,7 +587,7 @@ private fun QuranContent(ink: Color, muted: Color) {
         }
     }
 
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("المصحف الشريف", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
         Text("تلاوة واستماع للقرآن الكريم", color = muted, fontSize = 13.sp)
         GlassSurface(Modifier.fillMaxWidth()) {
@@ -733,7 +733,7 @@ private fun QuranContent(ink: Color, muted: Color) {
 
 @Composable
 private fun RadioContent(ink: Color, muted: Color) {
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("إذاعة القرآن الكريم", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
         Text("البث الرسمي من القاهرة", color = muted, fontSize = 13.sp)
         GlassSurface(Modifier.fillMaxWidth()) {
