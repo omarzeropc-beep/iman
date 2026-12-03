@@ -608,35 +608,29 @@ private suspend fun loadSurahAudio(number: Int, edition: String): List<String> =
     List(array.length()) { index -> array.getJSONObject(index).getString("audio") }
 }
 
-private suspend fun loadSurahList(): List<SurahInfo> = withContext(Dispatchers.IO) {
-    val response = URL("https://api.alquran.cloud/v1/surah").openConnection().apply {
-        connectTimeout = 12000
-        readTimeout = 12000
-    }.getInputStream().bufferedReader().use { it.readText() }
-    val array = JSONObject(response).getJSONArray("data")
+private fun readQuranSurahs(context: android.content.Context, assetName: String): org.json.JSONArray {
+    val root = context.assets.open(assetName).bufferedReader().use { it.readText() }
+    return JSONObject(root).getJSONObject("data").getJSONArray("surahs")
+}
+
+private suspend fun loadSurahList(context: android.content.Context): List<SurahInfo> = withContext(Dispatchers.IO) {
+    val array = readQuranSurahs(context, "quran_uthmani.json")
     List(array.length()) { index ->
         val item = array.getJSONObject(index)
         SurahInfo(item.getInt("number"), item.getString("name"), item.getInt("numberOfAyahs"))
     }
 }
 
-
-private suspend fun loadTafsirVerses(number: Int): List<String> = withContext(Dispatchers.IO) {
-    val response = URL("https://api.alquran.cloud/v1/surah/$number/ar.muyassar").openConnection().apply {
-        connectTimeout = 12000
-        readTimeout = 12000
-    }.getInputStream().bufferedReader().use { it.readText() }
-    val array = JSONObject(response).getJSONObject("data").getJSONArray("ayahs")
-    List(array.length()) { index -> array.getJSONObject(index).getString("text") }
+private suspend fun loadTafsirVerses(context: android.content.Context, number: Int): List<String> = withContext(Dispatchers.IO) {
+    val array = readQuranSurahs(context, "quran_muyassar.json")
+    val surah = array.getJSONObject(number - 1).getJSONArray("ayahs")
+    List(surah.length()) { index -> surah.getJSONObject(index).getString("text") }
 }
 
-private suspend fun loadSurahVerses(number: Int): List<String> = withContext(Dispatchers.IO) {
-    val response = URL("https://api.alquran.cloud/v1/surah/$number").openConnection().apply {
-        connectTimeout = 12000
-        readTimeout = 12000
-    }.getInputStream().bufferedReader().use { it.readText() }
-    val array = JSONObject(response).getJSONObject("data").getJSONArray("ayahs")
-    List(array.length()) { index -> array.getJSONObject(index).getString("text") }
+private suspend fun loadSurahVerses(context: android.content.Context, number: Int): List<String> = withContext(Dispatchers.IO) {
+    val array = readQuranSurahs(context, "quran_uthmani.json")
+    val surah = array.getJSONObject(number - 1).getJSONArray("ayahs")
+    List(surah.length()) { index -> surah.getJSONObject(index).getString("text") }
 }
 
 @Composable
@@ -719,7 +713,7 @@ private fun QuranContent(ink: Color, muted: Color) {
     }
 
     LaunchedEffect(Unit) {
-        try { surahs = loadSurahList() } catch (_: Exception) { error = true }
+        try { surahs = loadSurahList(context) } catch (_: Exception) { error = true }
         try {
             val available = loadReciters()
             if (available.isNotEmpty()) {
@@ -733,11 +727,11 @@ private fun QuranContent(ink: Color, muted: Color) {
         loading = true
         error = false
         showTafsir = false
-        try { verses = loadSurahVerses(selectedSurah) }
+        try { verses = loadSurahVerses(context, selectedSurah) }
         catch (_: Exception) { error = true; verses = emptyList() }
         finally { loading = false }
         tafsirLoading = true
-        try { tafsirVerses = loadTafsirVerses(selectedSurah) }
+        try { tafsirVerses = loadTafsirVerses(context, selectedSurah) }
         catch (_: Exception) { tafsirVerses = emptyList() }
         finally { tafsirLoading = false }
         try { audioUrls = loadSurahAudio(selectedSurah, selectedReciter) }
