@@ -2,9 +2,15 @@ package com.omarhussein.iman
 
 import android.os.Bundle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.URL
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.Duration
+import java.time.format.DateTimeFormatter
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -56,7 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            var darkMode by remember { mutableStateOf(false) }
+            var darkMode by remember { mutableStateOf(getSharedPreferences("iman_settings", MODE_PRIVATE).getBoolean("dark_mode", false)) }
             var prayerTimes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
             var prayerLoading by remember { mutableStateOf(true) }
             var prayerError by remember { mutableStateOf(false) }
@@ -68,7 +74,7 @@ class MainActivity : ComponentActivity() {
                 finally { prayerLoading = false }
             }
             ImanTheme(darkTheme = darkMode) {
-                ImanHome(darkMode, { darkMode = it }, prayerTimes, prayerLoading, prayerError)
+                ImanHome(darkMode, { value -> darkMode = value; getSharedPreferences("iman_settings", MODE_PRIVATE).edit().putBoolean("dark_mode", value).apply() }, prayerTimes, prayerLoading, prayerError)
             }
         }
     }
@@ -151,16 +157,42 @@ private fun ImanHome(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, prayer
 
 @Composable
 private fun HomeContent(ink: Color, muted: Color, prayerTimes: Map<String, String>, prayerLoading: Boolean, prayerError: Boolean) {
+    var nextPrayerName by remember { mutableStateOf("جاري التحديد") }
+    var remainingTime by remember { mutableStateOf("--:--:--") }
+    LaunchedEffect(prayerTimes) {
+        while (true) {
+            if (prayerTimes.isNotEmpty()) {
+                val now = LocalDateTime.now()
+                val ordered = listOf("الفجر", "الظهر", "العصر", "المغرب", "العشاء")
+                val upcoming = ordered.mapNotNull { name ->
+                    prayerTimes[name]?.take(5)?.let { raw ->
+                        runCatching {
+                            val time = LocalTime.parse(raw, DateTimeFormatter.ofPattern("HH:mm"))
+                            var dateTime = LocalDateTime.of(LocalDate.now(), time)
+                            if (!dateTime.isAfter(now)) dateTime = dateTime.plusDays(1)
+                            name to dateTime
+                        }.getOrNull()
+                    }
+                }.minByOrNull { it.second }
+                if (upcoming != null) {
+                    nextPrayerName = upcoming.first
+                    val seconds = Duration.between(now, upcoming.second).seconds.coerceAtLeast(0)
+                    remainingTime = "%02d:%02d:%02d".format(seconds / 3600, (seconds % 3600) / 60, seconds % 60)
+                }
+            }
+            delay(1000)
+        }
+    }
     GlassSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp)) {
             Text("الصلاة القادمة", color = muted, fontSize = 14.sp)
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                 Column {
-                    Text("صلاة الظهر", color = ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text(if (prayerLoading) "جاري تحميل المواقيت" else nextPrayerName, color = ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                     Text("متبقي على الأذان", color = muted, fontSize = 13.sp)
                 }
-                Text("--:--", color = MaterialTheme.colorScheme.primary, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+                Text(remainingTime, color = MaterialTheme.colorScheme.primary, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(16.dp))
             Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(ink.copy(alpha = .10f))) {
