@@ -59,6 +59,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -649,6 +650,8 @@ private fun QuranContent(ink: Color, muted: Color) {
     var playing by remember { mutableStateOf(false) }
     var paused by remember { mutableStateOf(false) }
     var preparing by remember { mutableStateOf(false) }
+    var audioPosition by remember { mutableStateOf(0) }
+    var audioDuration by remember { mutableStateOf(0) }
     val player = remember { MediaPlayer() }
 
     fun startAyahAudio(index: Int) {
@@ -657,12 +660,14 @@ private fun QuranContent(ink: Color, muted: Color) {
             player.reset()
             player.setOnPreparedListener { mediaPlayer ->
                 mediaPlayer.start()
+                audioDuration = mediaPlayer.duration.coerceAtLeast(0)
+                audioPosition = 0
                 preparing = false
                 playing = true
             }
             player.setOnCompletionListener {
                 if (index + 1 < audioUrls.size) startAyahAudio(index + 1)
-                else { playing = false; paused = false; preparing = false }
+                else { playing = false; paused = false; preparing = false; audioPosition = audioDuration }
             }
             player.setOnErrorListener { _, _, _ ->
                 playing = false
@@ -685,6 +690,16 @@ private fun QuranContent(ink: Color, muted: Color) {
         onDispose {
             runCatching { player.stop() }
             runCatching { player.release() }
+        }
+    }
+
+    LaunchedEffect(playing) {
+        while (playing) {
+            if (runCatching { player.isPlaying }.getOrDefault(false)) {
+                audioPosition = runCatching { player.currentPosition }.getOrDefault(audioPosition)
+                audioDuration = runCatching { player.duration }.getOrDefault(audioDuration).coerceAtLeast(0)
+            }
+            delay(500)
         }
     }
 
@@ -776,6 +791,36 @@ private fun QuranContent(ink: Color, muted: Color) {
                         color = MaterialTheme.colorScheme.primary,
                         fontSize = 12.sp,
                         modifier = Modifier.align(Alignment.CenterVertically).clickable { showReciterPicker = true }
+                    )
+                }
+                if (audioDuration > 0) {
+                    Slider(
+                        value = audioPosition.coerceIn(0, audioDuration).toFloat(),
+                        onValueChange = { value ->
+                            audioPosition = value.toInt()
+                            if (!preparing && (playing || paused)) runCatching { player.seekTo(audioPosition) }
+                        },
+                        valueRange = 0f..audioDuration.toFloat(),
+                        enabled = !preparing && (playing || paused)
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(formatAudioTime(audioPosition), color = muted, fontSize = 11.sp)
+                        Text(formatAudioTime(audioDuration), color = muted, fontSize = 11.sp)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Text(
+                        "إيقاف التلاوة",
+                        color = if (playing || paused || preparing) MaterialTheme.colorScheme.error else muted.copy(alpha = .45f),
+                        fontSize = 12.sp,
+                        modifier = Modifier.clickable(enabled = playing || paused || preparing) {
+                            runCatching { if (player.isPlaying) player.stop() else player.reset() }
+                            playing = false
+                            paused = false
+                            preparing = false
+                            audioPosition = 0
+                            audioDuration = 0
+                        }.padding(6.dp)
                     )
                 }
                 Text(
@@ -1052,4 +1097,9 @@ private suspend fun loadPrayerTimes(city: String): Map<String, String> = withCon
         "العشاء" to timings.getString("Isha"),
         "الشروق" to timings.getString("Sunrise")
     )
+}
+
+private fun formatAudioTime(milliseconds: Int): String {
+    val totalSeconds = (milliseconds.coerceAtLeast(0) / 1000)
+    return "%02d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 }
