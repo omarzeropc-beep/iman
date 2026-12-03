@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import org.json.JSONObject
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -16,6 +17,8 @@ import java.time.format.DateTimeFormatter
 private const val PRAYER_CHANNEL = "iman_prayer_alerts"
 
 fun schedulePrayerAlerts(context: Context, times: Map<String, String>, enabled: Boolean) {
+    context.getSharedPreferences("iman_settings", Context.MODE_PRIVATE).edit()
+        .putString("prayer_times_json", JSONObject(times).toString()).apply()
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val names = listOf("الفجر", "الظهر", "العصر", "المغرب", "العشاء")
     names.forEachIndexed { index, name ->
@@ -70,5 +73,19 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
             .setContentIntent(contentIntent)
             .build()
         manager.notify(9000 + prayerName.hashCode(), notification)
+    }
+}
+
+class PrayerBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val prefs = context.getSharedPreferences("iman_settings", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("prayer_alerts", false)) return
+        val raw = prefs.getString("prayer_times_json", null) ?: return
+        val times = runCatching {
+            val json = JSONObject(raw)
+            json.keys().asSequence().associateWith { key -> json.getString(key) }
+        }.getOrNull() ?: return
+        schedulePrayerAlerts(context, times, true)
     }
 }
