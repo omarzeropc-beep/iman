@@ -335,7 +335,10 @@ private fun HijriDateCard(ink: Color, muted: Color) {
                 "$day $month $year هـ"
             }
         } catch (_: Exception) {
-            null
+            runCatching {
+                java.time.chrono.HijrahDate.from(today)
+                    .format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("ar", "EG"))) + " هـ"
+            }.getOrNull()
         }
         dateLoading = false
     }
