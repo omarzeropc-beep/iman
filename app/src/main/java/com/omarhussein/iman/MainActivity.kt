@@ -92,8 +92,8 @@ class MainActivity : ComponentActivity() {
         PrayerRefreshScheduler.enqueue(this)
         setContent {
             var darkMode by remember { mutableStateOf(getSharedPreferences("iman_settings", MODE_PRIVATE).getBoolean("dark_mode", false)) }
-            var prayerTimes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-            var prayerLoading by remember { mutableStateOf(true) }
+            var prayerTimes by remember { mutableStateOf(readCachedPrayerTimes(this@MainActivity)) }
+            var prayerLoading by remember { mutableStateOf(prayerTimes.isEmpty()) }
             var prayerError by remember { mutableStateOf(false) }
             var selectedCity by remember { mutableStateOf(getSharedPreferences("iman_settings", MODE_PRIVATE).getString("city", "القاهرة") ?: "القاهرة") }
             LaunchedEffect(selectedCity) {
@@ -103,6 +103,11 @@ class MainActivity : ComponentActivity() {
                     try {
                         val latestTimes = loadPrayerTimes(selectedCity)
                         prayerTimes = latestTimes
+                        getSharedPreferences("iman_settings", MODE_PRIVATE).edit()
+                            .putString("cached_prayer_times", JSONObject(latestTimes).toString())
+                            .putString("cached_prayer_city", selectedCity)
+                            .putString("cached_prayer_date", LocalDate.now().toString())
+                            .apply()
                         schedulePrayerAlerts(this@MainActivity, latestTimes, getSharedPreferences("iman_settings", MODE_PRIVATE).getBoolean("prayer_alerts", false))
                     } catch (_: Exception) {
                         prayerError = true
@@ -117,6 +122,15 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+private fun readCachedPrayerTimes(context: android.content.Context): Map<String, String> {
+    val raw = context.getSharedPreferences("iman_settings", android.content.Context.MODE_PRIVATE)
+        .getString("cached_prayer_times", null) ?: return emptyMap()
+    return runCatching {
+        val json = JSONObject(raw)
+        json.keys().asSequence().associateWith { key -> json.getString(key) }
+    }.getOrDefault(emptyMap())
 }
 
 private val Royal = Color(0xFF403052)
@@ -273,7 +287,8 @@ private fun HomeContent(ink: Color, muted: Color, prayerTimes: Map<String, Strin
         Text(
             when {
                 prayerLoading -> "جاري تحميل مواقيت الصلاة لمدينة $selectedCity..."
-                prayerError -> "تعذر الاتصال بخدمة المواقيت. تحقق من الإنترنت."
+                prayerError && prayerTimes.isNotEmpty() -> "تعذر التحديث الآن؛ نعرض آخر مواقيت محفوظة دون إنترنت."
+                prayerError -> "لا توجد مواقيت محفوظة بعد. اتصل بالإنترنت مرة واحدة لتحميلها."
                 else -> "المواقيت محسوبة لمدينة $selectedCity وفق طريقة الحساب المصرية"
             },
             color = muted,
