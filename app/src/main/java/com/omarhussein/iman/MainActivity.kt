@@ -89,6 +89,7 @@ import com.omarhussein.iman.ui.theme.ImanTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PrayerRefreshScheduler.enqueue(this)
         setContent {
             var darkMode by remember { mutableStateOf(getSharedPreferences("iman_settings", MODE_PRIVATE).getBoolean("dark_mode", false)) }
             var prayerTimes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -1145,7 +1146,7 @@ private fun GlassSurface(modifier: Modifier = Modifier, content: @Composable () 
 }
 
 
-private val egyptianCities = linkedMapOf(
+internal val egyptianCities = linkedMapOf(
     "القاهرة" to (30.0444 to 31.2357),
     "الجيزة" to (30.0131 to 31.2089),
     "الإسكندرية" to (31.2001 to 29.9187),
@@ -1168,7 +1169,7 @@ private val egyptianCities = linkedMapOf(
     "العريش" to (31.1321 to 33.8033)
 )
 
-private suspend fun loadPrayerTimes(city: String): Map<String, String> = withContext(Dispatchers.IO) {
+internal suspend fun loadPrayerTimes(city: String): Map<String, String> = withContext(Dispatchers.IO) {
     val coordinates = egyptianCities[city] ?: egyptianCities.getValue("القاهرة")
     val endpoint = URL("https://api.aladhan.com/v1/timings?latitude=${coordinates.first}&longitude=${coordinates.second}&method=5")
     val connection = endpoint.openConnection()
