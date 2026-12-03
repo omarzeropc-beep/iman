@@ -232,7 +232,7 @@ private fun HomeContent(ink: Color, muted: Color, prayerTimes: Map<String, Strin
         }
         Text(
             when {
-                prayerLoading -> "جاري تحميل مواقيت الصلاة للقاهرة..."
+                prayerLoading -> "جاري تحميل مواقيت الصلاة لمدينة $selectedCity..."
                 prayerError -> "تعذر الاتصال بخدمة المواقيت. تحقق من الإنترنت."
                 else -> "المواقيت محسوبة لمدينة $selectedCity وفق طريقة الحساب المصرية"
             },
@@ -452,6 +452,7 @@ private fun QuranContent(ink: Color, muted: Color) {
     var audioUrls by remember { mutableStateOf<List<String>>(emptyList()) }
     var currentAudioIndex by remember { mutableStateOf(0) }
     var playing by remember { mutableStateOf(false) }
+    var paused by remember { mutableStateOf(false) }
     var preparing by remember { mutableStateOf(false) }
     val player = remember { MediaPlayer() }
 
@@ -466,10 +467,11 @@ private fun QuranContent(ink: Color, muted: Color) {
             }
             player.setOnCompletionListener {
                 if (index + 1 < audioUrls.size) startAyahAudio(index + 1)
-                else { playing = false; preparing = false }
+                else { playing = false; paused = false; preparing = false }
             }
             player.setOnErrorListener { _, _, _ ->
                 playing = false
+                paused = false
                 preparing = false
                 error = true
                 true
@@ -478,6 +480,7 @@ private fun QuranContent(ink: Color, muted: Color) {
             player.prepareAsync()
         }.onFailure {
             playing = false
+            paused = false
             preparing = false
             error = true
         }
@@ -519,6 +522,7 @@ private fun QuranContent(ink: Color, muted: Color) {
             runCatching { player.stop() }
             preparing = false
             playing = false
+            paused = false
         }
     }
 
@@ -538,20 +542,31 @@ private fun QuranContent(ink: Color, muted: Color) {
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        when { preparing -> "جاري تجهيز التلاوة…"; playing -> "إيقاف التلاوة"; else -> "استمع إلى السورة" },
+                        when { preparing -> "جاري تجهيز التلاوة…"; playing -> "إيقاف مؤقت"; paused -> "متابعة التلاوة"; else -> "استمع إلى السورة" },
                         color = MaterialTheme.colorScheme.onPrimary,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
                             .background(MaterialTheme.colorScheme.primary)
                             .clickable {
-                                if (playing || preparing) {
-                                    runCatching { player.pause() }
-                                    playing = false
-                                    preparing = false
-                                } else {
-                                    if (audioUrls.isEmpty()) {
-                                        error = true
-                                    } else {
+                                when {
+                                    preparing -> {
+                                        runCatching { player.reset() }
+                                        preparing = false
+                                        playing = false
+                                        paused = false
+                                    }
+                                    playing -> {
+                                        runCatching { player.pause() }
+                                        playing = false
+                                        paused = true
+                                    }
+                                    paused -> {
+                                        runCatching { player.start() }
+                                        playing = true
+                                        paused = false
+                                    }
+                                    audioUrls.isEmpty() -> error = true
+                                    else -> {
                                         preparing = true
                                         startAyahAudio(0)
                                     }
