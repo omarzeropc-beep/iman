@@ -1,3 +1,6 @@
+import java.net.URLEncoder
+import java.net.URL
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -44,8 +47,8 @@ val downloadAdhanAssets by tasks.registering {
         adhanFiles.forEach { (resourceName, sourceName) ->
             val target = dir.resolve("$resourceName.mp3")
             if (!target.exists() || target.length() == 0L) {
-                val encoded = java.net.URLEncoder.encode(sourceName, "UTF-8").replace("+", "%20")
-                val source = java.net.URL("https://raw.githubusercontent.com/Kiwifu/adhan-mp3/main/$encoded")
+                val encoded = URLEncoder.encode(sourceName, "UTF-8").replace("+", "%20")
+                val source = URL("https://raw.githubusercontent.com/Kiwifu/adhan-mp3/main/$encoded")
                 source.openStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
                 check(target.length() > 1024L) { "Invalid adhan audio: $resourceName" }
                 println("Downloaded offline adhan: $resourceName (${target.length()} bytes)")
