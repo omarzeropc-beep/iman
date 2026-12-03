@@ -58,6 +58,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -141,6 +145,7 @@ private fun ImanHome(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, prayer
                 "المزيد" -> SettingsContent(darkMode = darkMode, onThemeChange = onThemeChange, selectedCity = selectedCity, onCityChange = onCityChange)
                 "الأذكار" -> AdhkarContent(ink = ink, muted = muted)
                 "القرآن" -> QuranContent(ink = ink, muted = muted)
+                "الإذاعة" -> RadioContent(ink = ink, muted = muted)
                 else -> SectionPlaceholder(title = selected, ink = ink, muted = muted)
             }
 
@@ -646,6 +651,38 @@ private fun QuranContent(ink: Color, muted: Color) {
             },
             confirmButton = { TextButton(onClick = { showSurahPicker = false }) { Text("إغلاق") } }
         )
+    }
+}
+
+
+@Composable
+private fun RadioContent(ink: Color, muted: Color) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("إذاعة القرآن الكريم", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text("البث الرسمي من القاهرة", color = muted, fontSize = 13.sp)
+        GlassSurface(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("استمع إلى إذاعة القرآن الكريم من مصدرها الرسمي", color = ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("اضغط تشغيل داخل المشغل لبدء البث. لن يبدأ الصوت تلقائيًا.", color = muted, fontSize = 12.sp)
+            }
+        }
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().height(620.dp).clip(RoundedCornerShape(22.dp)),
+            factory = { context ->
+                WebView(context).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.mediaPlaybackRequiresUserGesture = true
+                    webViewClient = WebViewClient()
+                    webChromeClient = WebChromeClient()
+                    loadUrl("https://misrquran.gov.eg/")
+                }
+            },
+            update = { view ->
+                if (view.url == null) view.loadUrl("https://misrquran.gov.eg/")
+            }
+        )
+        Text("المصدر: الموقع الرسمي لإذاعة القرآن الكريم من القاهرة.", color = muted, fontSize = 11.sp)
     }
 }
 
