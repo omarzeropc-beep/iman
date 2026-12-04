@@ -229,92 +229,91 @@ private fun HomeContent(ink: Color, muted: Color, prayerTimes: Map<String, Strin
     var nextPrayerName by remember { mutableStateOf("جاري التحديد") }
     var remainingTime by remember { mutableStateOf("--:--:--") }
     var progressFraction by remember { mutableStateOf(0f) }
+    var nextPrayerClock by remember { mutableStateOf("--:--") }
     LaunchedEffect(prayerTimes) {
         while (true) {
             if (prayerTimes.isNotEmpty()) {
                 val now = LocalDateTime.now()
                 val ordered = listOf("الفجر", "الظهر", "العصر", "المغرب", "العشاء")
-                val prayerMoments = ordered.mapNotNull { name ->
-                    prayerTimes[name]?.take(5)?.let { raw ->
-                        runCatching {
-                            name to LocalDateTime.of(LocalDate.now(), LocalTime.parse(raw, DateTimeFormatter.ofPattern("HH:mm")))
-                        }.getOrNull()
-                    }
-                }
-                val upcoming = prayerMoments.map { (name, moment) ->
-                    name to if (moment.isAfter(now)) moment else moment.plusDays(1)
-                }.minByOrNull { it.second }
-                val previous = prayerMoments.map { (_, moment) ->
-                    if (moment.isAfter(now)) moment.minusDays(1) else moment
-                }.maxOrNull()
+                val moments = ordered.mapNotNull { name -> prayerTimes[name]?.take(5)?.let { raw ->
+                    runCatching { name to LocalDateTime.of(LocalDate.now(), LocalTime.parse(raw, DateTimeFormatter.ofPattern("HH:mm"))) }.getOrNull()
+                } }
+                val upcoming = moments.map { (name, moment) -> name to if (moment.isAfter(now)) moment else moment.plusDays(1) }.minByOrNull { it.second }
+                val previous = moments.map { (_, moment) -> if (moment.isAfter(now)) moment.minusDays(1) else moment }.maxOrNull()
                 if (upcoming != null) {
                     nextPrayerName = upcoming.first
+                    nextPrayerClock = upcoming.second.format(DateTimeFormatter.ofPattern("h:mm a", Locale("ar", "EG")))
                     val seconds = Duration.between(now, upcoming.second).seconds.coerceAtLeast(0)
                     remainingTime = "%02d:%02d:%02d".format(seconds / 3600, (seconds % 3600) / 60, seconds % 60)
                     if (previous != null) {
                         val interval = Duration.between(previous, upcoming.second).seconds.coerceAtLeast(1)
-                        val elapsed = Duration.between(previous, now).seconds.coerceIn(0, interval)
-                        progressFraction = (elapsed.toFloat() / interval).coerceIn(0f, 1f)
+                        progressFraction = (Duration.between(previous, now).seconds.coerceIn(0, interval).toFloat() / interval).coerceIn(0f, 1f)
                     }
                 }
             }
             delay(1000)
         }
     }
-    GlassSurface(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp)) {
-            Text("الصلاة القادمة", color = muted, fontSize = 14.sp)
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                Column {
-                    Text(if (prayerLoading) "جاري تحميل المواقيت" else nextPrayerName, color = ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                    Text("متبقي على الأذان", color = muted, fontSize = 13.sp)
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Box(Modifier.fillMaxWidth().height(365.dp)) {
+            Box(Modifier.fillMaxWidth().height(225.dp).clip(RoundedCornerShape(30.dp)).background(
+                Brush.verticalGradient(listOf(Color(0xFF32136F), Color(0xFF7042B3), Color(0xFFAD83D4)))
+            )) {
+                Box(Modifier.align(Alignment.TopStart).padding(start = 45.dp, top = 42.dp).size(34.dp).background(Color(0xFFEDE3FA), CircleShape))
+                Box(Modifier.align(Alignment.TopStart).padding(start = 56.dp, top = 34.dp).size(34.dp).background(Color(0xFF4B267F), CircleShape))
+                Box(Modifier.align(Alignment.BottomEnd).padding(end = 0.dp).width(92.dp).height(88.dp).background(Color(0xFF281052), RoundedCornerShape(topStart = 48.dp, topEnd = 48.dp)))
+                Box(Modifier.align(Alignment.BottomEnd).padding(end = 105.dp).width(32.dp).height(165.dp).background(Color(0xFF281052), RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)))
+                Box(Modifier.align(Alignment.BottomEnd).padding(end = 94.dp, bottom = 108.dp).width(54.dp).height(8.dp).background(Color(0xFF281052), RoundedCornerShape(8.dp)))
+                Column(Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 22.dp), horizontalAlignment = Alignment.End) {
+                    Text("مواقيت الصلاة", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Text(selectedCity, color = Color.White, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(30.dp)).background(Color.White.copy(alpha = .18f)).padding(horizontal = 16.dp, vertical = 7.dp))
                 }
-                Text(remainingTime, color = MaterialTheme.colorScheme.primary, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                Text("إيمان · سكينةٌ في كل وقت", color = Color.White.copy(alpha = .8f), fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomStart).padding(18.dp))
             }
-            Spacer(Modifier.height(16.dp))
-            Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(ink.copy(alpha = .10f))) {
-                Box(Modifier.fillMaxWidth(progressFraction).height(5.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, Champagne))))
+            Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp), shape = RoundedCornerShape(30.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 12.dp) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("الوقت المتبقي على صلاة $nextPrayerName", color = muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(7.dp))
+                    Text(remainingTime, color = Color(0xFF7546B8), fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                    Text(if (prayerLoading) "جارٍ تحديث المواقيت" else "الأذان الساعة $nextPrayerClock", color = muted, fontSize = 13.sp)
+                    Spacer(Modifier.height(14.dp))
+                    Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(Color(0xFFEDE5F5))) {
+                        Box(Modifier.fillMaxWidth(progressFraction).height(7.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(Color(0xFF9A68D2), Color(0xFF6032A5)))))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(if (prayerError) "نعرض آخر مواقيت محفوظة" else "تابع وقت الصلاة القادمة", color = muted, fontSize = 11.sp)
+                }
             }
         }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("مواقيت الصلاة · $selectedCity", color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        GlassSurface(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                listOf("الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء").forEach { name ->
-                    val time = prayerTimes[name] ?: if (prayerLoading) "..." else "--:--"
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(name, color = muted, fontSize = 11.sp)
-                        Text(time, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("مواقيت اليوم", color = ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 5.dp) {
+                Column(Modifier.padding(horizontal = 18.dp, vertical = 7.dp)) {
+                    listOf("الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء").forEachIndexed { index, name ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(name, color = ink, fontSize = 14.sp)
+                            Text(prayerTimes[name] ?: if (prayerLoading) "..." else "--:--", color = Color(0xFF7546B8), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (index != 5) androidx.compose.material3.HorizontalDivider(color = Color(0xFFEDE7F3))
                     }
                 }
             }
+            Text("المواقيت محسوبة لمدينة $selectedCity وفق طريقة الحساب المصرية", color = muted, fontSize = 11.sp)
         }
-        Text(
-            when {
-                prayerLoading -> "جاري تحميل مواقيت الصلاة لمدينة $selectedCity..."
-                prayerError && prayerTimes.isNotEmpty() -> "تعذر التحديث الآن؛ نعرض آخر مواقيت محفوظة دون إنترنت."
-                prayerError -> "لا توجد مواقيت محفوظة بعد. اتصل بالإنترنت مرة واحدة لتحميلها."
-                else -> "المواقيت محسوبة لمدينة $selectedCity وفق طريقة الحساب المصرية"
-            },
-            color = muted,
-            fontSize = 11.sp
-        )
-    }
-    HijriDateCard(ink = ink, muted = muted)
-    DailyHadithContent()
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("وردك اليوم", color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        GlassSurface(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp)) {
-                Text("﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾", color = ink, fontSize = 20.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(8.dp))
-                Text("سورة الرعد · الآية ٢٨", color = muted, fontSize = 12.sp)
+        HijriDateCard(ink = ink, muted = muted)
+        DailyHadithContent()
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("وردك اليوم", color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            GlassSurface(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp)) {
+                    Text("﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾", color = ink, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(8.dp))
+                    Text("سورة الرعد · الآية ٢٨", color = muted, fontSize = 12.sp)
+                }
             }
         }
     }
-    Text("صدقة جارية لأبي وأمي وزوجتي وأهلي", color = muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
 }
 
 @Composable
